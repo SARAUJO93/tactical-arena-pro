@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SynthEngine } from '../audio/SynthEngine';
 import { state } from '../core/GameState';
 import { BIOMES, cycleNextBiome, setActiveBiome } from './biomes';
+import { getCalmRiverMotionScale } from '../render/BiomeRenderer';
 
 describe('biome themes and scores', () => {
   const originalMusicMode = state.musicMode;
@@ -42,5 +43,10 @@ describe('biome themes and scores', () => {
     });
 
     expect(new Set(tempos).size).toBe(10);
+  });
+
+  it('reduces river motion under calm and accessibility modes', () => {
+    expect(getCalmRiverMotionScale(false)).toBe(0.28);
+    expect(getCalmRiverMotionScale(true)).toBe(0.12);
   });
 });

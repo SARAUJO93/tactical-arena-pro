@@ -10,6 +10,10 @@ interface AmbientMote {
   phase: number;
 }
 
+export function getCalmRiverMotionScale(reducedMotion: boolean): number {
+  return reducedMotion ? 0.12 : 0.28;
+}
+
 export class BiomeRenderer {
   private motes: AmbientMote[] = [];
   private seeded = false;
@@ -328,12 +332,16 @@ export class BiomeRenderer {
     ctx.fillStyle = rg;
     ctx.fillRect(arenaX, midY - 12, arenaW, 24);
 
-    // Corriente animada (ondas de agua, grietas de hielo o burbujas de lava)
-    const offset = (frame * 0.65) % 36;
+    // Corriente lenta y uniforme (paredes laterales casi quietas)
+    const reduceMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calmFrame = frame * getCalmRiverMotionScale(reduceMotion);
+    const offset = (calmFrame * 0.65) % 36;
     if (biome.id === 'volcano') {
       ctx.fillStyle = 'rgba(255, 230, 128, 0.55)';
       for (let x = arenaX - 20 + offset; x < arenaX + arenaW; x += 36) {
-        const pulse = 2 + Math.sin(frame * 0.08 + x) * 1.4;
+        const pulse = 2 + Math.sin(calmFrame * 0.035 + x) * 0.8;
         ctx.beginPath();
         ctx.arc(x, midY + Math.sin(x * 0.1) * 4, pulse, 0, Math.PI * 2);
         ctx.fill();
@@ -341,9 +349,9 @@ export class BiomeRenderer {
     } else if (biome.id === 'abyss') {
       ctx.fillStyle = 'rgba(103, 232, 249, 0.55)';
       for (let x = arenaX - 20 + offset; x < arenaX + arenaW; x += 36) {
-        const bubble = 1.5 + Math.sin(frame * 0.05 + x) * 0.8;
+        const bubble = 1.5 + Math.sin(calmFrame * 0.025 + x) * 0.45;
         ctx.beginPath();
-        ctx.arc(x, midY + Math.sin(frame * 0.025 + x) * 5, bubble, 0, Math.PI * 2);
+        ctx.arc(x, midY + Math.sin(calmFrame * 0.014 + x) * 2.5, bubble, 0, Math.PI * 2);
         ctx.fill();
       }
     } else {
@@ -352,9 +360,9 @@ export class BiomeRenderer {
       for (let x = arenaX - 36 + offset; x < arenaX + arenaW; x += 36) {
         ctx.beginPath();
         ctx.moveTo(x, midY - 4);
-        ctx.quadraticCurveTo(x + 9, midY - 7, x + 18, midY - 4);
+        ctx.quadraticCurveTo(x + 9, midY - 5.5, x + 18, midY - 4);
         ctx.moveTo(x + 10, midY + 5);
-        ctx.quadraticCurveTo(x + 19, midY + 2, x + 28, midY + 5);
+        ctx.quadraticCurveTo(x + 19, midY + 3.5, x + 28, midY + 5);
         ctx.stroke();
       }
     }
@@ -606,28 +614,32 @@ export class BiomeRenderer {
   renderAmbient(ctx: CanvasRenderingContext2D, biome: BiomeTheme, W: number, H: number, frame: number): void {
     this.ensureMotes(W, H);
     ctx.save();
+    const reducedMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionScale = reducedMotion ? 0.35 : 0.55;
     for (const m of this.motes) {
       if (biome.id === 'frost') {
-        m.y += Math.abs(m.vy) * 1.1;
-        m.x += Math.sin(frame * 0.03 + m.phase) * 0.35;
+        m.y += Math.abs(m.vy) * 1.1 * motionScale;
+        m.x += Math.sin(frame * 0.03 + m.phase) * 0.35 * motionScale;
       } else if (biome.id === 'desert') {
-        m.x += 0.85;
-        m.y += Math.sin(frame * 0.04 + m.phase) * 0.2;
+        m.x += 0.85 * motionScale;
+        m.y += Math.sin(frame * 0.04 + m.phase) * 0.2 * motionScale;
       } else if (biome.id === 'abyss') {
-        m.y -= Math.abs(m.vy) * 1.2;
-        m.x += Math.sin(frame * 0.025 + m.phase) * 0.55;
+        m.y -= Math.abs(m.vy) * 1.2 * motionScale;
+        m.x += Math.sin(frame * 0.025 + m.phase) * 0.55 * motionScale;
       } else if (biome.id === 'neon-city') {
-        m.y += m.vy * 1.7;
-        m.x += m.vx * 0.4;
+        m.y += m.vy * 1.7 * motionScale;
+        m.x += m.vx * 0.4 * motionScale;
       } else if (biome.id === 'haunted-marsh') {
-        m.y += m.vy * 0.3;
-        m.x += m.vx * 0.35 + Math.sin(frame * 0.02 + m.phase) * 0.25;
+        m.y += m.vy * 0.3 * motionScale;
+        m.x += m.vx * 0.35 * motionScale + Math.sin(frame * 0.02 + m.phase) * 0.25 * motionScale;
       } else if (biome.id === 'stormfront') {
-        m.x += 0.7 + m.vx;
-        m.y += Math.abs(m.vy) * 0.55;
+        m.x += (0.7 + m.vx) * motionScale;
+        m.y += Math.abs(m.vy) * 0.55 * motionScale;
       } else {
-        m.x += m.vx + Math.sin(frame * 0.03 + m.phase) * 0.2;
-        m.y += m.vy;
+        m.x += (m.vx + Math.sin(frame * 0.03 + m.phase) * 0.2) * motionScale;
+        m.y += m.vy * motionScale;
       }
 
       if (m.y < -10) m.y = H + 10;
