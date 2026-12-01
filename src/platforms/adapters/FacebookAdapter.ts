@@ -1,7 +1,10 @@
 import { bus } from '../../core/EventBus';
-import { resolveUserTeam } from '../../systems/GiftMapper';
 import { logWsEvent } from '../../systems/Telemetry';
 import { PlatformAdapter } from './types';
+import {
+  PlatformEventDeduplicator,
+  emitNormalizedPlatformEvent,
+} from '../../network/NormalizedPlatformEvent';
 
 function mapStarsToTier(stars: number): number {
   if (stars >= 1000) return 4; // Nuclear
@@ -19,6 +22,7 @@ export class FacebookAdapter implements PlatformAdapter {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private enabled = false;
   private target = '';
+  private readonly eventDeduplicator = new PlatformEventDeduplicator();
 
   get isEnabled(): boolean {
     return this.enabled;
@@ -38,6 +42,7 @@ export class FacebookAdapter implements PlatformAdapter {
 
   disconnect(): void {
     this.enabled = false;
+    this.eventDeduplicator.clear();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -130,28 +135,46 @@ export class FacebookAdapter implements PlatformAdapter {
     const avatarUrl = String(data.avatar || '');
     const amount = Number(data.amount || 0);
     const message = String(data.message || '').trim();
+    const eventId = typeof payload.id === 'string'
+      ? payload.id
+      : typeof payload._id === 'string'
+        ? payload._id
+        : null;
 
     if (message) {
-      bus.emit('game:chat', { user, comment: message, avatarUrl });
+      emitNormalizedPlatformEvent(
+        { type: 'chat', eventId, user, comment: message, avatarUrl },
+        this.eventDeduplicator
+      );
     }
 
     if (type === 'stars' || type === 'tip' || type === 'supporter') {
       const stars = Math.max(10, amount || 50);
-      bus.emit('game:gift', {
-        team: resolveUserTeam(user),
-        tier: mapStarsToTier(stars),
-        delta: 1,
+      emitNormalizedPlatformEvent({
+        type: 'gift',
+        eventId,
         user,
         giftName: type === 'stars' ? `${stars} Estrellas` : type === 'supporter' ? 'Supporter' : `Tip $${stars}`,
         avatarUrl,
         coins: stars,
-      });
+        repeatCount: 1,
+        repeatEnd: true,
+      }, this.eventDeduplicator, mapStarsToTier);
     } else if (type === 'like') {
-      bus.emit('game:tap', { user, count: 5, avatarUrl });
+      emitNormalizedPlatformEvent(
+        { type: 'tap', eventId, user, count: 5, avatarUrl },
+        this.eventDeduplicator
+      );
     } else if (type === 'share') {
-      bus.emit('game:share', { user, avatarUrl });
+      emitNormalizedPlatformEvent(
+        { type: 'share', eventId, user, avatarUrl },
+        this.eventDeduplicator
+      );
     } else if (type === 'follow') {
-      bus.emit('game:follow', { user, avatarUrl });
+      emitNormalizedPlatformEvent(
+        { type: 'follow', eventId, user, avatarUrl },
+        this.eventDeduplicator
+      );
     }
   }
 
@@ -162,30 +185,51 @@ export class FacebookAdapter implements PlatformAdapter {
       const data = (msg.data as Record<string, unknown>) || msg;
       const user = String(data.user || data.username || 'FBViewer');
       const avatarUrl = String(data.avatarUrl || '');
+      const eventId = typeof msg.eventId === 'string'
+        ? msg.eventId
+        : typeof data.id === 'string'
+          ? data.id
+          : null;
 
       if (type.includes('comment') || type.includes('chat')) {
         const comment = String(data.comment || data.message || '').trim();
         if (comment) {
-          bus.emit('game:chat', { user, comment, avatarUrl });
-          bus.emit('game:tap', { user, count: 3, avatarUrl });
+          emitNormalizedPlatformEvent(
+            { type: 'chat', eventId, user, comment, avatarUrl },
+            this.eventDeduplicator
+          );
+          emitNormalizedPlatformEvent(
+            { type: 'tap', eventId: eventId ? `${eventId}:tap` : null, user, count: 3, avatarUrl },
+            this.eventDeduplicator
+          );
         }
       } else if (type.includes('like') || type.includes('reaction')) {
-        bus.emit('game:tap', { user, count: Number(data.count || 5), avatarUrl });
+        emitNormalizedPlatformEvent(
+          { type: 'tap', eventId, user, count: Number(data.count || 5), avatarUrl },
+          this.eventDeduplicator
+        );
       } else if (type.includes('share')) {
-        bus.emit('game:share', { user, avatarUrl });
+        emitNormalizedPlatformEvent(
+          { type: 'share', eventId, user, avatarUrl },
+          this.eventDeduplicator
+        );
       } else if (type.includes('follow')) {
-        bus.emit('game:follow', { user, avatarUrl });
+        emitNormalizedPlatformEvent(
+          { type: 'follow', eventId, user, avatarUrl },
+          this.eventDeduplicator
+        );
       } else if (type.includes('star') || type.includes('gift') || type.includes('tip')) {
         const stars = Math.max(10, Number(data.stars || data.amount || 10));
-        bus.emit('game:gift', {
-          team: resolveUserTeam(user),
-          tier: mapStarsToTier(stars),
-          delta: 1,
+        emitNormalizedPlatformEvent({
+          type: 'gift',
+          eventId,
           user,
           giftName: `${stars} ⭐`,
           avatarUrl,
           coins: stars,
-        });
+          repeatCount: 1,
+          repeatEnd: true,
+        }, this.eventDeduplicator, mapStarsToTier);
       }
     } catch {
       // ignorar payloads no JSON

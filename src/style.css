@@ -73,6 +73,41 @@ html, body {
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58), 0 0 42px rgba(56, 189, 248, 0.08);
 }
 
+:root[data-broadcast-layout="wide"] #stageFrame {
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+
+:root[data-broadcast-layout="compact"] #stageFrame {
+  width: min(100vw, 100dvh);
+  height: min(100vw, 100dvh);
+  aspect-ratio: 1 / 1;
+  max-width: 100dvh;
+  max-height: 100vw;
+}
+
+:root[data-scene-preset] #safeZoneHUD {
+  margin: var(--scene-hud-inset, 0);
+  transform: scale(var(--scene-hud-scale, 1));
+  transform-origin: center center;
+}
+
+:root[data-scene-preset] #notificationDock {
+  top: var(--scene-notification-top, 10.4%);
+  left: var(--scene-notification-side, 3%);
+  right: var(--scene-notification-side, 3%);
+  transform: scale(var(--scene-notification-scale, 1));
+  transform-origin: top center;
+}
+
+:root[data-scene-preset] #victoryOverlay {
+  padding-left: var(--scene-victory-inset, 13%);
+  padding-right: var(--scene-victory-inset, 13%);
+}
+
 @media (min-aspect-ratio: 9/16) {
   #stageFrame {
     width: auto;

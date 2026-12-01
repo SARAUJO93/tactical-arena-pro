@@ -26,7 +26,7 @@ export function consumeAccumulator(
   };
 }
 
-interface ArenaRuntimeDependencies {
+export interface ArenaRuntimeDependencies {
   elixir: ElixirSystem;
   simulation: Simulation;
   activateSuddenDeath: (atTimerEnd?: boolean) => void;

@@ -46,6 +46,14 @@ export class BiomeRenderer {
 
     const key = [
       biome.id,
+      biome.accent,
+      biome.sky.join(','),
+      biome.ground.join(','),
+      biome.water.join(','),
+      biome.bank,
+      biome.bridge.join(','),
+      biome.bridgeLine,
+      Object.values(biome.tower).join(','),
       Math.round(W),
       Math.round(H),
       Math.round(safeLeft),

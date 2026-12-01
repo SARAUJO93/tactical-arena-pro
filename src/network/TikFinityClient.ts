@@ -1,6 +1,12 @@
 import { bus } from '../core/EventBus';
 import { computeTikFinityDelta, routeGiftV2 } from '../systems/GiftMapper';
 import { logWsEvent } from '../systems/Telemetry';
+import {
+  emitNormalizedPlatformEvent,
+  isRecord,
+  parseNormalizedPlatformEvent,
+  PlatformEventDeduplicator,
+} from './NormalizedPlatformEvent';
 
 const MAX_REPEATS = 1000;
 const MAX_COINS = 1000000;
@@ -23,6 +29,7 @@ export class TikFinityClient {
   private backoff = 1000;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private currentUrl = 'ws://localhost:21213/';
+  private readonly eventDeduplicator = new PlatformEventDeduplicator();
 
   get isEnabled(): boolean {
     return this.userEnabled;
@@ -84,49 +91,50 @@ export class TikFinityClient {
     try {
       const msg = JSON.parse(raw);
       if (msg.team && msg.tier) {
-        bus.emit('game:gift', {
-          team: String(msg.team).toUpperCase() === 'B' ? 'B' : 'A',
-          tier: finiteInteger(msg.tier, 1, 1, 7),
-          delta: finiteInteger(msg.count, 1, 1, MAX_REPEATS),
+        const team = String(msg.team).toUpperCase() === 'B' ? 'B' : 'A';
+        const eventId = typeof msg.eventId === 'string' ? msg.eventId : null;
+        emitNormalizedPlatformEvent({
+          type: 'gift',
+          eventId,
+          team,
           user: safeText(msg.user, 'TikTok', 64),
           giftName: safeText(msg.gift, 'Regalo', 64),
           avatarUrl: safeText(msg.avatar, '', 300),
           coins: finiteInteger(msg.coins, 1, 1, MAX_COINS),
-          isDemo: false,
-        });
+          repeatCount: finiteInteger(msg.count, 1, 1, MAX_REPEATS),
+          repeatEnd: true,
+        }, this.eventDeduplicator, () => finiteInteger(msg.tier, 1, 1, 7));
         return;
       }
 
-      const d = msg.data || {};
-      const user = safeText(d.uniqueId || d.nickname, 'Viewer', 64);
-      const avatarUrl = safeText(d.profilePictureUrl, '', 300);
-
-      if (msg.event === 'chat') bus.emit('game:chat', { user, comment: d.comment || '', avatarUrl });
-      else if (msg.event === 'like') bus.emit('game:tap', {
-        user,
-        count: finiteInteger(d.likeCount, 1, 1, MAX_REPEATS),
-        avatarUrl,
-        isDemo: false,
-      });
-      else if (msg.event === 'follow') bus.emit('game:follow', { user, avatarUrl, isDemo: false });
-      else if (msg.event === 'share') bus.emit('game:share', { user, avatarUrl, isDemo: false });
-      else if (msg.event === 'gift') {
-        const repeatCount = finiteInteger(d.repeatCount, 1, 1, MAX_REPEATS);
-        const delta = computeTikFinityDelta(d.userId || user, d.giftId || d.giftName, d.msgId, repeatCount, d.repeatEnd);
-        if (delta <= 0) return;
-        const gName = safeText(d.giftName, 'Regalo', 64);
-        const coins = finiteInteger(d.diamondCount, 1, 1, MAX_COINS);
-        const routed = routeGiftV2(d.giftId, gName, coins, user);
-        bus.emit('game:gift', {
-          team: routed.team,
-          tier: routed.tier,
-          delta,
-          user,
-          giftName: gName,
-          avatarUrl,
-          coins: routed.coins,
-          isDemo: false,
-        });
+      const normalized = parseNormalizedPlatformEvent(raw);
+      if (normalized) {
+        if (normalized.type === 'gift') {
+          const d = isRecord(msg.data) ? msg.data : {};
+          const repeatCount = normalized.repeatCount;
+          const delta = computeTikFinityDelta(
+            d.userId || normalized.user,
+            d.giftId || d.giftName,
+            d.msgId,
+            repeatCount,
+            normalized.repeatEnd
+          );
+          if (delta <= 0) return;
+          const routed = routeGiftV2(
+            d.giftId,
+            normalized.giftName,
+            normalized.coins,
+            normalized.user
+          );
+          emitNormalizedPlatformEvent({
+            ...normalized,
+            coins: routed.coins,
+            repeatCount: delta,
+          }, this.eventDeduplicator, () => routed.tier);
+        } else {
+          emitNormalizedPlatformEvent(normalized, this.eventDeduplicator);
+        }
+        return;
       }
     } catch {
       // Ignorar paquetes JSON malformados

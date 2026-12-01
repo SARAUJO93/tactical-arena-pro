@@ -21,6 +21,29 @@ import {
   SEASON_PASS_TIERS,
 } from '../systems/SeasonPass';
 import { getWeeklyCalendar } from '../systems/WeeklySchedule';
+import {
+  PlatformEventDeduplicator,
+  platformEventJournal,
+} from '../network/NormalizedPlatformEvent';
+import {
+  BroadcastLayoutId,
+  getBroadcastLayout,
+  isBroadcastLayoutId,
+} from '../app/BroadcastLayout';
+import {
+  getScenePreset,
+  isScenePresetId,
+  ScenePresetId,
+} from '../app/SceneComposer';
+import { AlertManager } from './AlertManager';
+import {
+  BiomeTheme,
+  registerCustomBiome,
+  setActiveBiome,
+  unregisterCustomBiome,
+} from '../config/biomes';
+import { CustomBiomeLibrary } from '../config/CustomBiomeLibrary';
+import { SavedScene } from '../app/SceneLibrary';
 import { computeBalanceReport } from '../systems/BalanceAnalytics';
 import {
   countCompletedWorldCupMatches,
@@ -35,6 +58,22 @@ export interface SettingsPanelDeps {
   synth: SynthEngine;
   tikfinity: TikFinityClient;
   platformManager: PlatformManager;
+  applyBroadcastLayout: (id: BroadcastLayoutId) => void;
+  applyScenePreset: (id: ScenePresetId) => void;
+  setSceneOverrides: (overrides: Partial<{
+    hudInset: number;
+    notificationTop: number;
+    victoryInset: number;
+  }>) => void;
+  resetSceneOverrides: () => void;
+  listScenes: () => SavedScene[];
+  saveScene: (name: string) => SavedScene;
+  loadScene: (id: string) => boolean;
+  deleteScene: (id: string) => boolean;
+  exportSceneLibrary: () => string;
+  importSceneLibrary: (raw: string) => number;
+  alertManager: AlertManager;
+  customBiomeLibrary: CustomBiomeLibrary;
   applyTeamUI: () => void;
   renderGiftLegend: () => void;
   updatePanicAlerts: () => void;
@@ -103,6 +142,11 @@ export class SettingsPanel {
     this.renderRosterChips();
     this.renderGiftMapperTable();
     this.syncControlButtons();
+    this.syncBroadcastLayoutControls();
+    this.syncScenePresetControls();
+    this.syncAlertControls();
+    this.syncSceneLibrary();
+    this.syncCustomBiomeLibrary();
   }
 
   closeAllModals(): void {
@@ -177,6 +221,92 @@ export class SettingsPanel {
       btn.className = id === preset.id ? activeClassByPlatform[id] : 'btn';
       btn.setAttribute('aria-pressed', String(id === preset.id));
     });
+  }
+
+  private syncBroadcastLayoutControls(): void {
+    const value = document.documentElement.dataset.broadcastLayout;
+    const id: BroadcastLayoutId = isBroadcastLayoutId(value) ? value : 'vertical';
+    const label = document.getElementById('lblBroadcastLayout');
+    if (label) label.textContent = getBroadcastLayout(id).name;
+    document.querySelectorAll<HTMLButtonElement>('[data-broadcast-layout]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.broadcastLayout === id));
+    });
+  }
+
+  private syncScenePresetControls(): void {
+    const value = document.documentElement.dataset.scenePreset;
+    const id: ScenePresetId = isScenePresetId(value) ? value : 'arena';
+    const label = document.getElementById('lblScenePreset');
+    if (label) label.textContent = getScenePreset(id).name;
+    document.querySelectorAll<HTMLButtonElement>('[data-scene-preset]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.scenePreset === id));
+    });
+
+    const preset = getScenePreset(id);
+    const rootStyle = document.documentElement.style;
+    const hudInset = rootStyle.getPropertyValue('--scene-hud-inset').replace('px', '')
+      || String(preset.hudInset);
+    const dockTop = rootStyle.getPropertyValue('--scene-notification-top').replace('%', '')
+      || String(preset.notificationTop);
+    const victoryInset = rootStyle.getPropertyValue('--scene-victory-inset').replace('%', '')
+      || String(preset.victoryInset);
+    ($('sliderSceneHudInset') as HTMLInputElement).value = String(Number(hudInset));
+    ($('sliderSceneDockTop') as HTMLInputElement).value = String(Number(dockTop));
+    ($('sliderSceneVictoryInset') as HTMLInputElement).value = String(Number(victoryInset));
+    $('lblHudInset').textContent = `${Number(hudInset)}px`;
+    $('lblSceneDockTop').textContent = `${Number(dockTop)}%`;
+    $('lblSceneVictoryInset').textContent = `${Number(victoryInset)}%`;
+  }
+
+  private syncSceneLibrary(): void {
+    const select = document.getElementById('selectSceneLibrary') as HTMLSelectElement | null;
+    if (!select) return;
+    const current = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Biblioteca de escenas';
+    select.appendChild(placeholder);
+    for (const scene of this.deps.listScenes()) {
+      const option = document.createElement('option');
+      option.value = scene.id;
+      option.textContent = scene.name;
+      select.appendChild(option);
+    }
+    if (current) select.value = current;
+  }
+
+  private syncCustomBiomeLibrary(): void {
+    const select = document.getElementById('selectCustomBiome') as HTMLSelectElement | null;
+    if (!select) return;
+    const current = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Biblioteca personalizada';
+    select.appendChild(placeholder);
+    for (const biome of this.deps.customBiomeLibrary.list()) {
+      const option = document.createElement('option');
+      option.value = biome.id;
+      option.textContent = `${biome.icon} ${biome.name}`;
+      select.appendChild(option);
+    }
+    if (current) select.value = current;
+  }
+
+  private syncAlertControls(): void {
+    const mvp = this.deps.alertManager.get('mvp');
+    const largeGift = this.deps.alertManager.get('large_gift');
+    const mvpButton = document.getElementById('btnAlertMvpToggle');
+    const giftButton = document.getElementById('btnAlertLargeGiftToggle');
+    if (mvpButton) {
+      mvpButton.textContent = `👑 MVP: ${mvp.enabled ? 'ON' : 'OFF'}`;
+      mvpButton.setAttribute('aria-pressed', String(mvp.enabled));
+    }
+    if (giftButton) {
+      giftButton.textContent = `🎁 Regalo grande: ${largeGift.enabled ? 'ON' : 'OFF'}`;
+      giftButton.setAttribute('aria-pressed', String(largeGift.enabled));
+    }
   }
 
   syncControlButtons(): void {
@@ -813,6 +943,190 @@ export class SettingsPanel {
   private bindEvents(): void {
     const { synth, platformManager } = this.deps;
 
+    $('btnSaveCustomBiome').addEventListener('click', () => {
+      const name = ($('inCustomBiomeName') as HTMLInputElement).value;
+      const icon = ($('inCustomBiomeIcon') as HTMLInputElement).value || '✨';
+      const accent = ($('inCustomBiomeAccent') as HTMLInputElement).value;
+      const ground = ($('inCustomBiomeGround') as HTMLInputElement).value;
+      const id = `custom:${Date.now().toString(36)}` as `custom:${string}`;
+      const saved = this.deps.customBiomeLibrary.save({
+        id,
+        name: name.trim() || 'MI BIOMA',
+        icon,
+        accent,
+        sky: [ground, '#202c46', '#111827'],
+        ground: [ground, '#334155', ground],
+        water: [accent, '#38bdf8', '#1e3a5f'],
+        bank: '#475569',
+        bridge: ['#64748b', '#cbd5e1', '#334155'],
+        bridgeLine: 'rgba(255,255,255,.55)',
+        tower: {
+          platform: '#64748b',
+          wall: '#cbd5e1',
+          roof: ground,
+          stroke: '#1e293b',
+          gem: accent,
+          trim: '#f8fafc',
+        },
+      });
+      if (saved) {
+        registerCustomBiome(saved);
+        this.syncCustomBiomeLibrary();
+      }
+    });
+    $('btnActivateCustomBiome').addEventListener('click', () => {
+      const select = $('selectCustomBiome') as HTMLSelectElement;
+      if (!select.value) return;
+      setActiveBiome(select.value as BiomeTheme['id']);
+      savePersistentState();
+    });
+    $('btnDeleteCustomBiome').addEventListener('click', () => {
+      const select = $('selectCustomBiome') as HTMLSelectElement;
+      if (!select.value) return;
+      unregisterCustomBiome(select.value as BiomeTheme['id']);
+      if (this.deps.customBiomeLibrary.remove(select.value)) this.syncCustomBiomeLibrary();
+      savePersistentState();
+    });
+    $('btnExportCustomBiomes').addEventListener('click', () => {
+      downloadFile(
+        `tactical_arena_biomes_${Date.now()}.json`,
+        this.deps.customBiomeLibrary.exportJson(),
+        'application/json'
+      );
+    });
+    $('btnImportCustomBiomes').addEventListener('click', () => {
+      ($('inImportCustomBiomes') as HTMLInputElement).click();
+    });
+    $('inImportCustomBiomes').addEventListener('change', (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imported = this.deps.customBiomeLibrary.importJson(String(reader.result || ''));
+        if (!imported) {
+          window.alert('No se pudo importar la biblioteca de biomas.');
+          return;
+        }
+        this.deps.customBiomeLibrary.list().forEach(registerCustomBiome);
+        this.syncCustomBiomeLibrary();
+        window.alert(`${imported} biomas importados.`);
+      };
+      reader.readAsText(file);
+    });
+
+    const applySceneSlider = () => {
+      const hudInset = Number(($('sliderSceneHudInset') as HTMLInputElement).value);
+      const notificationTop = Number(($('sliderSceneDockTop') as HTMLInputElement).value);
+      const victoryInset = Number(($('sliderSceneVictoryInset') as HTMLInputElement).value);
+      this.deps.setSceneOverrides({ hudInset, notificationTop, victoryInset });
+      if ($('lblHudInset')) $('lblHudInset').textContent = `${hudInset}px`;
+      if ($('lblSceneDockTop')) $('lblSceneDockTop').textContent = `${notificationTop}%`;
+      if ($('lblSceneVictoryInset')) $('lblSceneVictoryInset').textContent = `${victoryInset}%`;
+    };
+    $('sliderSceneHudInset').addEventListener('input', applySceneSlider);
+    $('sliderSceneDockTop').addEventListener('input', applySceneSlider);
+    $('sliderSceneVictoryInset').addEventListener('input', applySceneSlider);
+    $('btnResetSceneOverrides').addEventListener('click', () => {
+      this.deps.resetSceneOverrides();
+      const presetValue = document.documentElement.dataset.scenePreset;
+      const presetId: ScenePresetId = isScenePresetId(presetValue) ? presetValue : 'arena';
+      const preset = getScenePreset(presetId);
+      ($('sliderSceneHudInset') as HTMLInputElement).value = String(preset.hudInset);
+      ($('sliderSceneDockTop') as HTMLInputElement).value = String(preset.notificationTop);
+      ($('sliderSceneVictoryInset') as HTMLInputElement).value = String(preset.victoryInset);
+      $('lblHudInset').textContent = `${preset.hudInset}px`;
+      $('lblSceneDockTop').textContent = `${preset.notificationTop}%`;
+      $('lblSceneVictoryInset').textContent = `${preset.victoryInset}%`;
+    });
+
+    $('btnSaveScene').addEventListener('click', () => {
+      const input = $('inSceneName') as HTMLInputElement;
+      this.deps.saveScene(input.value);
+      input.value = '';
+      this.syncSceneLibrary();
+    });
+    $('btnLoadScene').addEventListener('click', () => {
+      const select = $('selectSceneLibrary') as HTMLSelectElement;
+      if (!select.value) return;
+      if (!this.deps.loadScene(select.value)) return;
+      this.syncScenePresetControls();
+      this.syncSceneLibrary();
+    });
+    $('btnDeleteScene').addEventListener('click', () => {
+      const select = $('selectSceneLibrary') as HTMLSelectElement;
+      if (!select.value) return;
+      if (!window.confirm('¿Eliminar esta escena guardada?')) return;
+      if (this.deps.deleteScene(select.value)) this.syncSceneLibrary();
+    });
+    $('btnExportSceneLibrary').addEventListener('click', () => {
+      downloadFile(
+        `tactical_arena_scenes_${Date.now()}.json`,
+        this.deps.exportSceneLibrary(),
+        'application/json'
+      );
+    });
+    $('btnImportSceneLibrary').addEventListener('click', () => {
+      ($('inImportSceneLibrary') as HTMLInputElement).click();
+    });
+    $('inImportSceneLibrary').addEventListener('change', (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imported = this.deps.importSceneLibrary(String(reader.result || ''));
+        if (!imported) {
+          window.alert('No se pudo importar la biblioteca de escenas.');
+          return;
+        }
+        this.syncSceneLibrary();
+        window.alert(`${imported} escenas importadas.`);
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btnAlertMvpToggle')?.addEventListener('click', () => {
+      const kind = 'mvp';
+      this.deps.alertManager.setEnabled(kind, !this.deps.alertManager.get(kind).enabled);
+      this.syncAlertControls();
+    });
+    document.getElementById('btnAlertLargeGiftToggle')?.addEventListener('click', () => {
+      const kind = 'large_gift';
+      this.deps.alertManager.setEnabled(kind, !this.deps.alertManager.get(kind).enabled);
+      this.syncAlertControls();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-scene-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.scenePreset;
+        if (!isScenePresetId(id)) return;
+        this.deps.applyScenePreset(id);
+        const label = document.getElementById('lblScenePreset');
+        if (label) label.textContent = getScenePreset(id).name;
+        document.querySelectorAll<HTMLButtonElement>('[data-scene-preset]').forEach((sceneBtn) => {
+          sceneBtn.setAttribute(
+            'aria-pressed',
+            String(sceneBtn.dataset.scenePreset === id)
+          );
+        });
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-broadcast-layout]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.broadcastLayout;
+        if (!isBroadcastLayoutId(id)) return;
+        this.deps.applyBroadcastLayout(id);
+        const label = document.getElementById('lblBroadcastLayout');
+        if (label) label.textContent = getBroadcastLayout(id).name;
+        document.querySelectorAll<HTMLButtonElement>('[data-broadcast-layout]').forEach((layoutBtn) => {
+          layoutBtn.setAttribute(
+            'aria-pressed',
+            String(layoutBtn.dataset.broadcastLayout === id)
+          );
+        });
+      });
+    });
+
     // Selector modular de plataforma
     document.querySelectorAll<HTMLButtonElement>('[data-platform-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -940,6 +1254,35 @@ export class SettingsPanel {
           return;
         }
         window.location.reload();
+      };
+      reader.readAsText(file);
+    });
+    $('btnExportEventJournal').addEventListener('click', () => {
+      const raw = platformEventJournal.exportJson();
+      downloadFile(
+        `tactical_arena_events_${Date.now()}.json`,
+        raw,
+        'application/json'
+      );
+    });
+    $('btnImportEventJournal').addEventListener('click', () => {
+      ($('inImportEventJournal') as HTMLInputElement).click();
+    });
+    $('inImportEventJournal').addEventListener('change', (event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imported = platformEventJournal.importJson(String(reader.result || ''));
+        if (!imported) {
+          window.alert('No se pudo importar el journal: archivo inválido o formato incompatible.');
+          return;
+        }
+        if (!window.confirm(`Importados ${imported} eventos. ¿Reproducirlos ahora?`)) return;
+        const replayed = platformEventJournal.replay(
+          new PlatformEventDeduplicator()
+        );
+        window.alert(`Journal reproducido: ${replayed} eventos emitidos.`);
       };
       reader.readAsText(file);
     });

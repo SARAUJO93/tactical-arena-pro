@@ -9,6 +9,8 @@ import {
   WorldCupMatch,
   WorldCupState,
 } from '../systems/WorldCup';
+import { writeIndexedDbSnapshot } from '../app/PersistenceStore';
+import { migratePersistencePayload } from '../app/PersistenceMigrations';
 
 export const STORAGE_KEY = 'tactical_arena_v2_3_league';
 export const PERSISTENCE_SCHEMA_VERSION = 5;
@@ -1082,9 +1084,7 @@ export function saveNow(): void {
   const playerRecordsToSave = Object.fromEntries(topPlayersEntries);
 
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
+    const payload = JSON.stringify({
         schemaVersion: PERSISTENCE_SCHEMA_VERSION,
         roster: state.roster,
         rosterCursor: state.rosterCursor,
@@ -1125,8 +1125,11 @@ export function saveNow(): void {
         globalRecords: state.globalRecords,
         lastDailyReset: state.lastDailyReset,
         lastSeasonReset: state.lastSeasonReset,
-      })
-    );
+      });
+    localStorage.setItem(STORAGE_KEY, payload);
+    void writeIndexedDbSnapshot(payload).catch(() => {
+      state.telemetry.persistenceErrorCount += 1;
+    });
   } catch {
     state.telemetry.persistenceErrorCount += 1;
     state.telemetry.errorLog.unshift(`[${new Date().toLocaleTimeString('es-MX', { hour12: false })}] Persistencia: no se pudo guardar el estado`);
@@ -1144,7 +1147,8 @@ export function importPersistentState(raw: string): boolean {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
-    const persisted = parsed as Record<string, unknown>;
+    const persisted = migratePersistencePayload(parsed, PERSISTENCE_SCHEMA_VERSION);
+    if (!persisted) return false;
     const version = persisted.schemaVersion;
     if (typeof version === 'number' && version > PERSISTENCE_SCHEMA_VERSION) return false;
 
@@ -1454,7 +1458,9 @@ export function loadPersistentState(): void {
     }
     const d: unknown = JSON.parse(raw);
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Persisted state is not an object');
-    const persisted = d as Record<string, unknown>;
+    const migrated = migratePersistencePayload(d, PERSISTENCE_SCHEMA_VERSION);
+    if (!migrated) throw new Error('Unsupported persisted schema version');
+    const persisted = migrated;
     const schemaVersion = persisted.schemaVersion;
     if (typeof schemaVersion === 'number' && schemaVersion > PERSISTENCE_SCHEMA_VERSION) {
       throw new Error(`Unsupported persisted schema version: ${schemaVersion}`);

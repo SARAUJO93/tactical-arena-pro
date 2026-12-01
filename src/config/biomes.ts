@@ -9,7 +9,8 @@ export interface BiomeTheme {
     | 'crystal-cavern'
     | 'neon-city'
     | 'haunted-marsh'
-    | 'stormfront';
+    | 'stormfront'
+    | `custom:${string}`;
   name: string;
   icon: string;
   accent: string;
@@ -164,6 +165,7 @@ export const BIOMES: readonly BiomeTheme[] = [
 
 let biomeCursor = 0;
 let currentBiome: BiomeTheme = BIOMES[0];
+const customBiomeRegistry = new Map<BiomeTheme['id'], BiomeTheme>();
 
 export function getActiveBiome(): BiomeTheme {
   return currentBiome;
@@ -174,8 +176,31 @@ export function setActiveBiome(id: BiomeTheme['id']): BiomeTheme {
   if (idx >= 0) {
     biomeCursor = idx;
     currentBiome = BIOMES[idx];
+  } else if (customBiomeRegistry.has(id)) {
+    currentBiome = customBiomeRegistry.get(id)!;
   }
   return currentBiome;
+}
+
+export function registerCustomBiome(biome: BiomeTheme): void {
+  if (!biome.id.startsWith('custom:')) return;
+  customBiomeRegistry.set(biome.id, biome);
+}
+
+export function unregisterCustomBiome(id: BiomeTheme['id']): void {
+  customBiomeRegistry.delete(id);
+  if (currentBiome.id === id) {
+    biomeCursor = 0;
+    currentBiome = BIOMES[0];
+  }
+}
+
+export function getCustomBiome(id: BiomeTheme['id']): BiomeTheme | null {
+  return customBiomeRegistry.get(id) ?? null;
+}
+
+export function getAllBiomes(): readonly BiomeTheme[] {
+  return [...BIOMES, ...customBiomeRegistry.values()];
 }
 
 export function cycleNextBiome(): BiomeTheme {

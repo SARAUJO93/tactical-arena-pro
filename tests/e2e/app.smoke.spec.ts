@@ -125,6 +125,91 @@ test('activa safe zones y notifica el modo', async ({ page }) => {
   await expect(page.locator('#safeZoneGuide')).toHaveClass(/hidden/);
 });
 
+test('permite cambiar el layout de transmisión', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('[data-broadcast-layout="wide"]').click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-broadcast-layout', 'wide');
+  await expect(page.locator('#lblBroadcastLayout')).toHaveText('Horizontal 16:9');
+  await expect(page.locator('button[data-broadcast-layout="wide"]')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await page.locator('#btnOpenPanel').click();
+  await expect(page.locator('html')).toHaveAttribute('data-broadcast-layout', 'wide');
+});
+
+test('permite cambiar la composición de escena', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('button[data-scene-preset="cinematic"]').click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-scene-preset', 'cinematic');
+  await expect(page.locator('#lblScenePreset')).toHaveText('Cinemática');
+  await expect(page.locator('button[data-scene-preset="cinematic"]')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await page.locator('#btnOpenPanel').click();
+  await expect(page.locator('html')).toHaveAttribute('data-scene-preset', 'cinematic');
+});
+
+test('permite editar y resetear la composición de escena', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  const hudInset = page.locator('#sliderSceneHudInset');
+  await hudInset.evaluate((element: HTMLInputElement) => {
+    element.value = '24';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  await expect(page.locator('#lblHudInset')).toHaveText('24px');
+  await expect(page.locator('html')).toBeVisible();
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.style.getPropertyValue('--scene-hud-inset')
+  )).toBe('24px');
+
+  await page.locator('#btnResetSceneOverrides').click();
+  await expect(page.locator('#lblHudInset')).toHaveText('0px');
+});
+
+test('permite guardar y activar un bioma personalizado', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('#inCustomBiomeName').fill('Aurora');
+  await page.locator('#btnSaveCustomBiome').click();
+
+  await expect(page.locator('#selectCustomBiome option')).toHaveCount(2);
+  await page.locator('#selectCustomBiome').selectOption({ index: 1 });
+  await page.locator('#btnActivateCustomBiome').click();
+  await expect(page.locator('#selectCustomBiome')).not.toHaveValue('');
+  await expect(page.locator('#btnExportCustomBiomes')).toBeVisible();
+  await expect(page.locator('#btnImportCustomBiomes')).toBeVisible();
+});
+
+test('permite guardar y cargar escenas personalizadas', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('button[data-scene-preset="cinematic"]').click();
+  await page.locator('#inSceneName').fill('Cine principal');
+  await page.locator('#btnSaveScene').click();
+
+  await expect(page.locator('#selectSceneLibrary option')).toHaveCount(2);
+  await page.locator('button[data-scene-preset="arena"]').click();
+  await page.locator('#selectSceneLibrary').selectOption({ label: 'Cine principal' });
+  await page.locator('#btnLoadScene').click();
+
+  await expect(page.locator('html')).toHaveAttribute('data-scene-preset', 'cinematic');
+});
+
+test('permite desactivar alertas de MVP y regalo grande', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('#btnAlertMvpToggle').click();
+  await page.locator('#btnAlertLargeGiftToggle').click();
+
+  await expect(page.locator('#btnAlertMvpToggle')).toContainText('OFF');
+  await expect(page.locator('#btnAlertLargeGiftToggle')).toContainText('OFF');
+
+  await page.reload();
+  await page.locator('#btnOpenPanel').click();
+  await expect(page.locator('#btnAlertMvpToggle')).toContainText('OFF');
+  await expect(page.locator('#btnAlertLargeGiftToggle')).toContainText('OFF');
+});
+
 test('persiste cambios de configuración después de recargar', async ({ page }) => {
   await page.locator('#btnOpenPanel').click();
   const threshold = page.locator('#sliderPersonalTap');

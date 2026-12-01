@@ -184,6 +184,24 @@ describe('TikFinityClient', () => {
     expect(gifts).toHaveLength(0);
   });
 
+  it('ignora eventos normalizados repetidos por eventId', () => {
+    const follows: GameEvents['game:follow'][] = [];
+    unsubs.push(bus.on('game:follow', (event) => follows.push(event)));
+
+    client.connect('ws://localhost:21213/');
+    const ws = FakeWebSocket.instances[0];
+    const payload = {
+      event: 'follow',
+      eventId: 'follow-dup-1',
+      data: { nickname: 'mateo' },
+    };
+
+    ws.emitMessage(payload);
+    ws.emitMessage(payload);
+
+    expect(follows).toHaveLength(1);
+  });
+
   it('acota payloads directos fuera de rango', () => {
     const gifts: GameEvents['game:gift'][] = [];
     unsubs.push(bus.on('game:gift', (g) => gifts.push(g)));

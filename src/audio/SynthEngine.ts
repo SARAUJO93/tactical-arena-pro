@@ -607,7 +607,13 @@ export class SynthEngine {
   }
 
   getCurrentBPM(): number {
-    const track = BIOME_TRACKS[getActiveBiome().id];
+    const track = BIOME_TRACKS[getActiveBiome().id] ?? {
+      baseBpm: 128,
+      scale: [220, 261.63, 293.66, 329.63, 392, 440],
+      lead: 'triangle',
+      bass: 'sine',
+      accent: 'sine',
+    };
     const base = state.musicMode === 'pulse' ? Math.max(114, track.baseBpm - 10) : track.baseBpm;
     if (state.towerDecayActive) return Math.max(72, Math.round(base * 0.78));
     if (state.suddenDeathActive) return Math.round(base * 1.18);
@@ -617,7 +623,7 @@ export class SynthEngine {
 
   private playRoyalStep(step: number, stepSec: number, t: number): void {
     if (!this.ctx || this.ctx.state !== 'running' || !this.dryBus) return;
-    const track = BIOME_TRACKS[getActiveBiome().id];
+    const track = BIOME_TRACKS[getActiveBiome().id] ?? BIOME_TRACKS.grove;
     const idx = step % 64;
     const bar = Math.floor(idx / 16);
     const beatStep = idx % 16;

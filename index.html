@@ -443,6 +443,69 @@
           </div>
         </div>
 
+        <div class="section-card">
+          <div class="section-title">
+            <span>🖥️ Layout de transmisión</span>
+            <span id="lblBroadcastLayout">Vertical 9:16</span>
+          </div>
+          <div class="grid-3">
+            <button data-broadcast-layout="vertical" class="btn">📱 Vertical</button>
+            <button data-broadcast-layout="wide" class="btn">🖥️ 16:9</button>
+            <button data-broadcast-layout="compact" class="btn">◼️ 1:1</button>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span>🎬 Composición de escena</span>
+            <span id="lblScenePreset">Arena</span>
+          </div>
+          <div class="grid-3">
+            <button data-scene-preset="arena" class="btn">🎯 Arena</button>
+            <button data-scene-preset="cinematic" class="btn">🎬 Cine</button>
+            <button data-scene-preset="compact" class="btn">◻️ Compacta</button>
+          </div>
+          <div style="display:grid;gap:7px;margin-top:8px;">
+            <label style="display:grid;gap:3px;font-size:9px;">
+              HUD inset <span id="lblHudInset">0px</span>
+              <input id="sliderSceneHudInset" type="range" min="0" max="40" step="1" value="0" />
+            </label>
+            <label style="display:grid;gap:3px;font-size:9px;">
+              Dock superior <span id="lblSceneDockTop">10.4%</span>
+              <input id="sliderSceneDockTop" type="range" min="0" max="20" step="0.2" value="10.4" />
+            </label>
+            <label style="display:grid;gap:3px;font-size:9px;">
+              Victoria lateral <span id="lblSceneVictoryInset">13%</span>
+              <input id="sliderSceneVictoryInset" type="range" min="0" max="30" step="1" value="13" />
+            </label>
+            <button id="btnResetSceneOverrides" class="btn">↺ Restaurar composición</button>
+            <input id="inSceneName" type="text" maxlength="32" placeholder="Nombre de escena" />
+            <button id="btnSaveScene" class="btn btn-emerald">💾 Guardar escena</button>
+            <select id="selectSceneLibrary" style="padding:7px;border-radius:8px;">
+              <option value="">Biblioteca de escenas</option>
+            </select>
+            <div class="grid-2">
+              <button id="btnLoadScene" class="btn">Abrir escena</button>
+              <button id="btnDeleteScene" class="btn btn-danger">Eliminar</button>
+            </div>
+            <div class="grid-2">
+              <button id="btnExportSceneLibrary" class="btn">⬇ Exportar JSON</button>
+              <button id="btnImportSceneLibrary" class="btn">⬆ Importar JSON</button>
+            </div>
+            <input id="inImportSceneLibrary" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span>🔔 Alertas</span>
+          </div>
+          <div class="grid-2">
+            <button id="btnAlertMvpToggle" class="btn">👑 MVP: ON</button>
+            <button id="btnAlertLargeGiftToggle" class="btn">🎁 Regalo grande: ON</button>
+          </div>
+        </div>
+
         <div class="grid-2" style="margin-bottom:10px;">
           <button id="btnDemoToggle" class="btn btn-emerald">⏹ Modo Demo: ON</button>
           <button id="btnSafeToggle" class="btn btn-danger">📐 Safe Zones: OFF</button>
@@ -454,6 +517,9 @@
           <button id="btnResetSession" class="btn btn-danger">🗑️ Reset Sesión</button>
           <button id="btnExportState" class="btn btn-primary">⬇ Exportar Estado</button>
           <button id="btnImportState" class="btn btn-amber">⬆ Importar Estado</button>
+          <button id="btnExportEventJournal" class="btn">⬇ Exportar Journal</button>
+          <button id="btnImportEventJournal" class="btn">▶ Importar/Reproducir Journal</button>
+          <input id="inImportEventJournal" type="file" accept=".json,application/json" hidden />
           <button id="btnRestoreBackup" class="btn">↩ Restaurar respaldo</button>
           <button id="btnRestoreCorrupt" class="btn btn-danger">↩ Recuperar dato corrupto</button>
           <input id="inImportState" type="file" accept=".json,application/json" hidden />
@@ -471,6 +537,33 @@
             style="width:100%;font-family:monospace;" />
           <div style="margin-top:5px;font-size:8.5px;color:#B6C3D4;">
             Solo métricas agregadas de calidad. No se envían nombres, chat, regalos ni URLs personales.
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span style="color:#A78BFA;">🎨 Biomas personalizados</span>
+          </div>
+          <div style="display:grid;gap:7px;">
+            <input id="inCustomBiomeName" type="text" maxlength="48" placeholder="Nombre del bioma" />
+            <input id="inCustomBiomeIcon" type="text" maxlength="8" value="✨" aria-label="Icono del bioma" />
+            <div class="grid-2">
+              <label>Fondo <input id="inCustomBiomeAccent" type="color" value="#22d3ee" /></label>
+              <label>Suelo <input id="inCustomBiomeGround" type="color" value="#5b4381" /></label>
+            </div>
+            <select id="selectCustomBiome" class="sel" aria-label="Bioma personalizado guardado">
+              <option value="">Biblioteca personalizada</option>
+            </select>
+            <div class="grid-2">
+              <button id="btnSaveCustomBiome" class="btn btn-emerald">Guardar bioma</button>
+              <button id="btnActivateCustomBiome" class="btn">Activar</button>
+            </div>
+            <button id="btnDeleteCustomBiome" class="btn btn-danger">Eliminar seleccionado</button>
+            <div class="grid-2">
+              <button id="btnExportCustomBiomes" class="btn">⬇ Exportar JSON</button>
+              <button id="btnImportCustomBiomes" class="btn">⬆ Importar JSON</button>
+            </div>
+            <input id="inImportCustomBiomes" type="file" accept=".json,application/json" hidden />
           </div>
         </div>
 

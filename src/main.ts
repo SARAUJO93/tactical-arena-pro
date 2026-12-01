@@ -2,12 +2,10 @@ import './style.css';
 import { bus, TeamId } from './core/EventBus';
 import {
   ELO_INITIAL,
-  loadPersistentState, makeBaseState, makeSideDefenseState, MAX_BASE_HP,
-  prepareNewTournament,
-  prepareWorldCup,
-  savePersistentState, state, STORAGE_KEY, TeamPreset,
+  makeBaseState, makeSideDefenseState, MAX_BASE_HP,
+  savePersistentState, state, TeamPreset,
   // Fase A
-  beginRound, finalizeRound, resetIfNeeded, resetSession as resetSessionState,
+  beginRound, finalizeRound,
   scoreMvp, ensurePlayerRecord, PlayerRecord,
 } from './core/GameState';
 import { ElixirSystem } from './systems/ElixirSystem';
@@ -16,7 +14,7 @@ import { TikFinityClient } from './network/TikFinityClient';
 import { Simulation } from './core/Simulation';
 import { getAvatar } from './systems/AvatarCache';
 import { registerChatAlignment, resolveUserTeam } from './systems/GiftMapper';
-import { logWsEvent, recordTelemetryGift, renderTelemetry } from './systems/Telemetry';
+import { recordTelemetryGift, renderTelemetry } from './systems/Telemetry';
 import { escapeHtml } from './utils/helpers';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { initInputShortcuts } from './ui/InputShortcuts';
@@ -25,11 +23,7 @@ import { renderTeamFlagHtml } from './ui/FlagRenderer';
 import { NotificationDock } from './ui/NotificationDock';
 import { consumeTapRewards } from './utils/tapRewards';
 import { resolveContrastingTeamColors } from './utils/teamColors';
-import { ArenaRuntime } from './app/ArenaRuntime';
-import { installErrorMonitoring } from './monitoring/ErrorMonitor';
 import { ExternalObservability } from './monitoring/ExternalObservability';
-import { installBrowserLifecycle } from './app/BrowserLifecycle';
-import { registerOfflineCache } from './app/OfflineCache';
 import { PlatformManager } from './platforms/PlatformManager';
 import {
   calculateGiftMvpPoints,
@@ -57,11 +51,34 @@ import {
   recordWorldCupWinner,
   WORLD_CUP_TOTAL_MATCHES,
 } from './systems/WorldCup';
-import { advanceTowerDecay, getCrownScore, getDefenseHealthPercent, resolveTimeoutWinner } from './systems/CrownScoring';
+import { getCrownScore, getDefenseHealthPercent } from './systems/CrownScoring';
 import type { TimeoutDecisionReason } from './systems/CrownScoring';
+import { ApplicationBootstrap } from './app/ApplicationBootstrap';
+import {
+  exposeDemoDebugHooks,
+  manualTestGift,
+  simulateFollow,
+  simulateShare,
+  simulateTap,
+  triggerMeteorShower,
+} from './app/DemoControls';
+import { PlatformStatusController } from './platforms/PlatformStatusController';
+import { RoundPhaseController } from './app/RoundPhaseController';
+import { RoundLifecycleController } from './app/RoundLifecycleController';
+import { VictorySequenceController } from './app/VictorySequenceController';
+import { BroadcastLayoutManager } from './app/BroadcastLayoutManager';
+import { SceneComposerManager } from './app/SceneComposerManager';
+import { AlertManager } from './ui/AlertManager';
+import { CustomBiomeLibrary } from './config/CustomBiomeLibrary';
+import { registerCustomBiome } from './config/biomes';
 
 const $ = (id: string) => document.getElementById(id)!;
 const notificationDock = new NotificationDock($);
+const broadcastLayoutManager = new BroadcastLayoutManager();
+const sceneComposerManager = new SceneComposerManager();
+const alertManager = new AlertManager();
+const customBiomeLibrary = new CustomBiomeLibrary();
+customBiomeLibrary.list().forEach(registerCustomBiome);
 const synth = new SynthEngine();
 const elixir = new ElixirSystem();
 const tikfinity = new TikFinityClient();
@@ -369,15 +386,12 @@ function checkSeasonPassUnlock(user: string, avatarUrl: string): void {
   if (!rec) return;
   const unlocked = syncSeasonPassBadges(rec);
   if (!unlocked) return;
-  pushNotificationDock(
+  pushTypedAlert(
+    'mvp',
     `${shortUser(user)} · T${unlocked.tier}`,
     `Pase ${unlocked.title}: marco activo`,
-    unlocked.ringColor,
     avatarUrl,
-    user,
-    unlocked.emblem,
-    'PASE',
-    2900
+    user
   );
   savePersistentState();
 }
@@ -472,6 +486,27 @@ function pushNotificationDock(
   notificationDock.push(title, sub, color, avatarUrl, user, glyph, tag, durationMs);
 }
 
+function pushTypedAlert(
+  kind: 'mvp' | 'victory' | 'streak' | 'large_gift',
+  title: string,
+  sub: string,
+  avatarUrl = '',
+  user = ''
+): void {
+  const config = alertManager.get(kind);
+  if (!config.enabled) return;
+  notificationDock.push(
+    title,
+    sub,
+    config.color,
+    avatarUrl,
+    user,
+    config.glyph,
+    config.tag,
+    config.durationMs
+  );
+}
+
 function renderBiomeVote(weeklyBiomeId: BiomeTheme['id'] | null = null): void {
   const element = $('vicBiomeVote');
   const snapshot = biomeVote.getSnapshot();
@@ -537,8 +572,8 @@ function showCenterBanner(title: string, sub: string, color = '#FBBF24', avatarU
   pushNotificationDock(title, sub, color, avatarUrl, user, '⚡', 'EVENTO');
 }
 
-function showLastCommander(user: string, avatarUrl: string, actionText: string, color: string): void {
-  pushNotificationDock(shortUser(user), actionText, color, avatarUrl, user, '🎁', 'LIVE');
+function showLastCommander(user: string, avatarUrl: string, actionText: string): void {
+  pushTypedAlert('large_gift', shortUser(user), actionText, avatarUrl, user);
 }
 
 function updatePanicAlerts(): void {
@@ -938,7 +973,7 @@ bus.on('game:follow', ({ user, avatarUrl, isDemo = false }) => {
   elixir.addElixir(team, 0.8);
   elixir.enqueueOrder({ team, kind: 'INFANTRY', priority: 2, user: clean, avatarUrl });
   addMVPPoints(clean, team, avatarUrl, MVP_PARTICIPATION_POINTS.FOLLOW, isDemo);
-  showLastCommander(clean, avatarUrl, `¡Siguió! +⚡ · Nv.${progress.level}`, '#34D399');
+  showLastCommander(clean, avatarUrl, `¡Siguió! +⚡ · Nv.${progress.level}`);
   synth.playSFX('follow');
 });
 
@@ -1022,8 +1057,7 @@ bus.on('game:gift', ({ team, tier, delta, user, giftName, avatarUrl, coins, isDe
   showLastCommander(
     clean,
     avatarUrl,
-    `${delta > 1 ? `x${delta} ` : ''}${giftName}${state.frenzyActive ? ' ⚡x2' : ''}${rankSuffix}`,
-    tObj.color
+    `${delta > 1 ? `x${delta} ` : ''}${giftName}${state.frenzyActive ? ' ⚡x2' : ''}${rankSuffix}`
   );
 
   if (tier === 1) {
@@ -1056,72 +1090,62 @@ bus.on('game:gift', ({ team, tier, delta, user, giftName, avatarUrl, coins, isDe
 // =========================================================================
 // FRENESÍ, MUERTE SÚBITA, VICTORIA Y RESET · FASE A
 // =========================================================================
-function activateFrenzy(): void {
-  if (!state.roundActive || state.towerDecayActive) return;
-  state.frenzyActive = true; state.frenzyTimeLeft = 20; state.globalTapCount = 0;
-  $('frenzyVignette').classList.add('active');
-  updateFrenzyGaugeUI();
-  syncTimerPill();
-  pushNotificationDock('FRENESÍ x2', 'Elixir doble por 20s', '#FBBF24', '', '', '⚡', 'BOOST', 3000);
-  synth.duck(2400); synth.playSFX('frenzy');
-  elixir.addElixir('A', 2.5); elixir.addElixir('B', 2.5);
-}
+const roundPhaseController = new RoundPhaseController({
+  synth,
+  elixir,
+  endTakeovers,
+  updateBaseHUD,
+  updatePanicAlerts,
+  updateFrenzyGaugeUI,
+  syncTimerPill,
+  pushNotification: (
+    title,
+    detail,
+    color,
+    avatarUrl,
+    user,
+    icon,
+    tag,
+    ttl
+  ) => pushNotificationDock(title, detail, color, avatarUrl, user, icon, tag, ttl),
+  triggerVictory,
+});
 
-function activateSuddenDeath(atTimerEnd = false): void {
-  if (!state.roundActive || state.suddenDeathActive || state.towerDecayActive) return;
-  if (atTimerEnd) {
-    const decision = resolveTimeoutWinner(state.teamA, state.teamB);
-    if (decision) {
-      triggerVictory(decision.winner, decision.reason);
-      return;
-    }
-  }
-  state.suddenDeathActive = true;
-  state.roundTimeLeft = state.suddenDeathDurationSec;
-  $('suddenDeathVignette').classList.add('active');
-  syncTimerPill();
-  pushNotificationDock('MUERTE SÚBITA', '1 min · 1ª torre decide', '#ef4444', '', '', '💀', 'FINAL', 4200);
-  synth.duck(2400); synth.playSFX('sudden_horn');
-}
+const activateFrenzy = () => roundPhaseController.activateFrenzy();
+const activateSuddenDeath = (atTimerEnd = false) =>
+  roundPhaseController.activateSuddenDeath(atTimerEnd);
+const activateTowerDecay = () => roundPhaseController.activateTowerDecay();
+const applyTowerDecay = () => roundPhaseController.applyTowerDecay();
 
-function activateTowerDecay(): void {
-  if (!state.roundActive || !state.suddenDeathActive || state.towerDecayActive) return;
-  state.towerDecayActive = true;
-  state.roundTimeLeft = 0;
-  state.frenzyActive = false;
-  state.frenzyTimeLeft = 0;
-  state.teamA.shieldHp = 0;
-  state.teamA.shieldTimer = 0;
-  state.teamB.shieldHp = 0;
-  state.teamB.shieldTimer = 0;
-  state.teamA.empTimer = 0;
-  state.teamB.empTimer = 0;
-  endTakeovers();
-  $('frenzyVignette').classList.remove('active');
-  $('shieldBadgeA').classList.add('hidden');
-  $('shieldBadgeB').classList.add('hidden');
-  $('empBadgeA').classList.add('hidden');
-  $('empBadgeB').classList.add('hidden');
-  $('cardBaseA').classList.remove('emp-hit');
-  $('cardBaseB').classList.remove('emp-hit');
-  updateFrenzyGaugeUI();
-  syncTimerPill();
-  pushNotificationDock('COLAPSO', 'Las torres pierden vida', '#ef4444', '', '', '⏳', 'FINAL', 4500);
-  synth.duck(2400); synth.playSFX('sudden_horn');
-}
+let nextChallenger: TeamPreset | null = null;
+let winnerForNextChallenger: TeamId = 'A';
 
-function applyTowerDecay(): void {
-  if (!state.roundActive || !state.towerDecayActive) return;
-  const tiePriority = state.telemetry.roundCount % 2 === 0 ? 'A' : 'B';
-  const winner = advanceTowerDecay(state.teamA, state.teamB, tiePriority);
-  updateBaseHUD();
-  updatePanicAlerts();
-  if (winner) triggerVictory(winner, 'tower_decay');
-}
-
-let restartTimer: ReturnType<typeof setInterval> | null = null;
-let victoryOverlayTimer: ReturnType<typeof setTimeout> | null = null;
-let victoryPhaseTimer: ReturnType<typeof setTimeout> | null = null;
+const victorySequenceController = new VictorySequenceController({
+  biomeVote,
+  celebrationMs: VICTORY_CELEBRATION_MS,
+  resetRound: () => resetRound(),
+  startWorldCup: () => startWorldCup(),
+  applyNextWorldCupMatch: (match) => {
+    if (!match.teamA || !match.teamB) return;
+    state.teamA = makeBaseState(match.teamA, true);
+    state.teamB = makeBaseState(match.teamB, false);
+    state.viewerTeams.clear();
+    applyTeamUI();
+    savePersistentState();
+  },
+  applyNextBiome: (biomeId) => { nextBiomeOverride = biomeId; },
+  applyNextChallenger: () => {
+    if (!nextChallenger) return;
+    Object.assign(
+      winnerForNextChallenger === 'A' ? state.teamB : state.teamA,
+      nextChallenger,
+      { wins: 0, streak: 0 }
+    );
+    state.viewerTeams.clear();
+    applyTeamUI();
+    savePersistentState();
+  },
+});
 
 function triggerVictory(
   winner: TeamId,
@@ -1146,8 +1170,26 @@ function triggerVictory(
   const winObj = winner === 'A' ? state.teamA : state.teamB;
   const loseObj = winner === 'A' ? state.teamB : state.teamA;
   winObj.wins++; winObj.streak++; loseObj.streak = 0;
+  pushTypedAlert(
+    'victory',
+    `Victoria · ${winObj.name}`,
+    finishReason === 'tower_decay'
+      ? 'Colapso de torres'
+      : 'La arena tiene un campeón',
+    '',
+    ''
+  );
+  if (winObj.streak >= 2) {
+    pushTypedAlert(
+      'streak',
+      `Racha ${winObj.streak}`,
+      `${winObj.name} sigue invicto`,
+      '',
+      ''
+    );
+  }
 
-  let nextChallenger: TeamPreset | null = null;
+  nextChallenger = null;
   if (state.tournamentMode && state.roster.length > 2 && state.worldCup.status !== 'in_progress') {
     for (let i = 0; i < state.roster.length; i++) {
       const c = state.roster[state.rosterCursor % state.roster.length];
@@ -1240,66 +1282,16 @@ function triggerVictory(
   }
   settings.syncControlButtons();
 
-  if (victoryOverlayTimer) clearTimeout(victoryOverlayTimer);
-  if (victoryPhaseTimer) clearTimeout(victoryPhaseTimer);
-  if (restartTimer) clearInterval(restartTimer);
-
-  $('vicCountdown').textContent = '20';
-
-  victoryOverlayTimer = setTimeout(() => {
-    $('hud').classList.add('victory-active');
-    const ov = $('victoryOverlay');
-    ov.dataset.phase = 'celebration';
-    $('vicStageCelebration').classList.remove('hidden');
-    $('vicStageIntermission').classList.add('hidden');
-    ov.classList.remove('hidden', 'show');
-    void ov.offsetWidth;
-    ov.classList.add('show');
-    victoryOverlayTimer = null;
-
-    victoryPhaseTimer = setTimeout(() => {
-      victoryPhaseTimer = null;
-      ov.dataset.phase = 'intermission';
-      $('vicStageCelebration').classList.add('hidden');
-      $('vicStageIntermission').classList.remove('hidden');
-
-      let sec = 20;
-      $('vicCountdown').textContent = String(sec);
-      restartTimer = setInterval(() => {
-        sec--;
-        $('vicCountdown').textContent = String(Math.max(0, sec));
-        if (sec <= 0) {
-          if (restartTimer) clearInterval(restartTimer);
-          restartTimer = null;
-          if (worldCupCompleted) {
-            startWorldCup();
-            return;
-          }
-          const selectedBiome = biomeVote.finish();
-          if (selectedBiome) nextBiomeOverride = selectedBiome.id;
-          if (nextWorldCupMatch?.teamA && nextWorldCupMatch.teamB) {
-            state.teamA = makeBaseState(nextWorldCupMatch.teamA, true);
-            state.teamB = makeBaseState(nextWorldCupMatch.teamB, false);
-            state.viewerTeams.clear();
-            applyTeamUI();
-            savePersistentState();
-          } else if (nextChallenger) {
-            Object.assign(winner === 'A' ? state.teamB : state.teamA, nextChallenger, { wins: 0, streak: 0 });
-            state.viewerTeams.clear();
-            applyTeamUI();
-            savePersistentState();
-          }
-          resetRound();
-        }
-      }, 1000);
-    }, VICTORY_CELEBRATION_MS);
-  }, 650);
+  winnerForNextChallenger = winner;
+  victorySequenceController.schedule({
+    worldCupCompleted,
+    nextWorldCupMatch,
+    hasNextChallenger: nextChallenger !== null,
+  });
 }
 
 function resetRound(): void {
-  if (restartTimer) clearInterval(restartTimer);
-  if (victoryOverlayTimer) clearTimeout(victoryOverlayTimer);
-  if (victoryPhaseTimer) clearTimeout(victoryPhaseTimer);
+  victorySequenceController.cancel();
   endTakeovers();
   impactLimiter.reset();
 
@@ -1353,38 +1345,30 @@ function resetRound(): void {
   savePersistentState();
 }
 
+const roundLifecycleController = new RoundLifecycleController({
+  resetPersonalProgress: () => personalProgress.resetSession(),
+  clearJoinAnnouncements: () => lastJoinAnnounceAt.clear(),
+  renderTop3Mvp: renderTop3MVP,
+  updateFactionHud: updateFactionHUD,
+  renderTelemetry,
+  renderRosterChips: () => settings.renderRosterChips(),
+  applyTeamUi: applyTeamUI,
+  resetRound,
+  clearBiomeOverride: () => { nextBiomeOverride = null; },
+});
+
 function resetSession(): void {
-  state.teamA.wins = 0; state.teamA.streak = 0;
-  state.teamB.wins = 0; state.teamB.streak = 0;
-
-  personalProgress.resetSession();
-  lastJoinAnnounceAt.clear();
-  resetSessionState();
-
-  logWsEvent('Sesión y telemetría reiniciadas.');
-  renderTop3MVP();
-  updateFactionHUD();
-  renderTelemetry();
+  roundLifecycleController.resetSession();
   startWorldCup();
 }
 
 function startNewTournament(): void {
-  prepareNewTournament();
-  nextBiomeOverride = null;
-  settings.renderRosterChips();
-  applyTeamUI();
-  resetRound();
-  logWsEvent(`Torneo King of the Hill iniciado · ${state.teamA.name} vs ${state.teamB.name}`);
+  roundLifecycleController.startNewTournament();
   savePersistentState();
 }
 
 function startWorldCup(): void {
-  const openingMatch = prepareWorldCup();
-  nextBiomeOverride = null;
-  settings.renderRosterChips();
-  applyTeamUI();
-  resetRound();
-  logWsEvent(`Copa Mundial de 64 iniciada · ${openingMatch.teamA?.name} vs ${openingMatch.teamB?.name}`);
+  roundLifecycleController.startWorldCup();
   savePersistentState();
 }
 
@@ -1428,32 +1412,24 @@ function applyTeamUI(): void {
 }
 
 // Helpers de simulación manual
-const manualTestGift = (team: TeamId, tier: number) => {
-  const slot = tier === 1 ? (team === 'A' ? state.giftSlots[0] : state.giftSlots[1]) : state.giftSlots.find((s) => s.tier === tier);
-  bus.emit('game:gift', {
-    team, tier, delta: 1, user: `@Cmd_${team}`,
-    giftName: slot?.display || 'Regalo', avatarUrl: '', coins: slot?.coins || 1, isDemo: true,
-  });
-};
-const simulateTap = (team: TeamId) => {
-  bus.emit('game:tap', {
-    user: team === 'A' ? '@TapNorte' : '@TapSur',
-    count: state.personalTapThreshold, avatarUrl: '', forcedTeam: team, isDemo: true,
-  });
-};
-const simulateFollow = () => bus.emit('game:follow', { user: '@FanDemo', avatarUrl: '', isDemo: true });
-const simulateShare = () => bus.emit('game:share', { user: '@ShareDemo', avatarUrl: '', isDemo: true });
-const triggerMeteorShower = (reason = 'Manual') => bus.emit('action:instant', { team: 'A', kind: 'METEOR_SHOWER', user: reason, avatarUrl: '' });
-
-// Hooks expuestos para pruebas E2E de Playwright y depuración en consola
-const w = window as unknown as Record<string, unknown>;
-w.triggerVictory = triggerVictory;
-w.startWorldCup = startWorldCup;
-
+broadcastLayoutManager.init();
+sceneComposerManager.init();
 const settings = new SettingsPanel({
   synth,
   tikfinity,
   platformManager,
+  applyBroadcastLayout: (id) => broadcastLayoutManager.apply(id),
+  applyScenePreset: (id) => sceneComposerManager.apply(id),
+  setSceneOverrides: (overrides) => sceneComposerManager.setOverrides(overrides),
+  resetSceneOverrides: () => sceneComposerManager.resetOverrides(),
+  listScenes: () => sceneComposerManager.library.list(),
+  saveScene: (name) => sceneComposerManager.saveScene(name),
+  loadScene: (id) => sceneComposerManager.loadScene(id),
+  deleteScene: (id) => sceneComposerManager.library.remove(id),
+  exportSceneLibrary: () => sceneComposerManager.library.exportJson(),
+  importSceneLibrary: (raw) => sceneComposerManager.library.importJson(raw),
+  alertManager,
+  customBiomeLibrary,
   applyTeamUI,
   renderGiftLegend,
   updatePanicAlerts,
@@ -1488,72 +1464,52 @@ initInputShortcuts({
   manualTestGift,
 });
 
-let previousWsStatus: 'connected' | 'reconnecting' | 'offline' | null = null;
-bus.on('tikfinity:status', ({ status, detail }) => {
-  if (status === 'reconnecting' && previousWsStatus === 'connected') {
-    state.telemetry.websocketDisconnectCount += 1;
-  }
-  previousWsStatus = status;
-  if (status === 'connected') {
-    $('wsTopDot').style.background = '#34D399'; $('wsTopText').textContent = `${platformManager.getActivePreset().shortName} ON`;
-    $('wsStatus').textContent = 'Conectado'; $('btnWsConnect').textContent = 'Desconectar';
-    if (state.demoMode) { state.demoMode = false; settings.syncControlButtons(); }
-  } else if (status === 'reconnecting') {
-    $('wsTopDot').style.background = '#FBBF24'; $('wsTopText').textContent = detail || 'Reconectando';
-    $('wsStatus').textContent = detail || 'Reconectando...'; $('btnWsConnect').textContent = 'Detener';
-  } else {
-    $('wsTopDot').style.background = '#64748B'; $('wsTopText').textContent = 'Offline';
-    $('wsStatus').textContent = 'Offline'; $('btnWsConnect').textContent = 'Conectar';
-  }
-});
+const platformStatusController = new PlatformStatusController(
+  platformManager,
+  settings
+);
 
 // Arranque: Copa Mundial de 64 por defecto en sesión nueva, respetando torneos guardados
-window.addEventListener('pointerdown', () => synth.unlock(), { passive: true });
-const hasSavedState = Boolean(localStorage.getItem(STORAGE_KEY));
-loadPersistentState();
-platformManager.init();
-biomeRotation.restore(state.currentRoundBiome, state.biomeRotationRemaining);
-state.biomeRotationRemaining = biomeRotation.getRemainingIds();
-setActiveBiome(state.currentRoundBiome);
-externalObservability.start();
-resetIfNeeded();
-if ((!hasSavedState && state.worldCup.status !== 'in_progress') || state.worldCup.status === 'completed') {
-  prepareWorldCup();
-}
-const initialWeekly = getWeeklyEventForDate();
-factionGoals.setTargetLikes(initialWeekly.factionGoalLikes);
-settings.renderRosterChips();
-settings.renderGiftMapperTable();
-applyTeamUI();
-updateBaseHUD();
-updateFactionHUD();
-syncTimerPill();
-elixir.resetRound();
-synth.init();
-synth.applyMusicMode();
-announceActiveBiome();
-playBattleIntro();
-savePersistentState();
-logWsEvent(`Tactical Arena V3.2.0 · ${platformManager.getActivePreset().name} · ${state.worldCup.status === 'in_progress' ? 'Copa de 64 activa' : 'Torneo activo'} · ${initialWeekly.title}.`);
-void registerOfflineCache();
-installErrorMonitoring();
-installBrowserLifecycle({
-  onOffline: () => {
-    $('wsTopText').textContent = 'Sin conexión';
-    pushNotificationDock('Sin conexión', 'Modo local activo', '#F59E0B', '', '', '📡', 'OFFLINE', 3000);
-  },
-  onOnline: () => {
-    $('wsTopText').textContent = platformManager.isConnected ? 'Reconectando' : 'Online';
-    pushNotificationDock('Online', 'Conexión restaurada', '#34D399', '', '', '🌐', 'ONLINE', 2400);
-  },
-});
-const arenaRuntime = new ArenaRuntime({
+const bootstrap = new ApplicationBootstrap({
+  synth,
   elixir,
-  simulation: sim,
-  activateSuddenDeath,
-  activateTowerDecay,
-  applyTowerDecay,
-  updateFrenzyGaugeUI,
+  platformManager,
+  externalObservability,
+  biomeRotation,
+  factionGoals,
+  settings,
+  runtimeDependencies: {
+    elixir,
+    simulation: sim,
+    activateSuddenDeath,
+    activateTowerDecay,
+    applyTowerDecay,
+    updateFrenzyGaugeUI,
+    syncTimerPill,
+  },
+  onWebSocketStatus: () => platformStatusController.start(),
+  applyTeamUI,
+  updateBaseHUD,
+  updateFactionHUD,
   syncTimerPill,
+  elixirResetRound: () => elixir.resetRound(),
+  announceActiveBiome,
+  playBattleIntro,
+  pushNotification: (
+    title,
+    detail,
+    color,
+    avatarUrl,
+    user,
+    icon,
+    tag,
+    ttl
+  ) => pushNotificationDock(title, detail, color, avatarUrl, user, icon, tag, ttl),
+  exposeDebugHooks: () => {
+    exposeDemoDebugHooks({
+      triggerVictory,
+      startWorldCup,
+    });
+  },
 });
-arenaRuntime.start();
+void bootstrap.boot();
