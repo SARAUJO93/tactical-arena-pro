@@ -186,7 +186,10 @@
                 </span>
               </div>
               <div class="defense-score">
-                <span id="crownBadgeA" class="crown-badge" title="Una corona por torre lateral; tres por el núcleo">👑 <span id="crownCountA">0</span></span>
+                <span id="crownBadgeA" class="crown-badge" title="Una corona por torre lateral; tres por el núcleo">
+                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                  <span id="crownCountA">0</span>
+                </span>
                 <span id="towerHealthA" class="tower-health-badge" title="Vida restante de torres y núcleo">100%</span>
               </div>
               <div class="tabular" style="font-size:10px;font-weight:800;display:flex;align-items:center;gap:4px;">
@@ -250,7 +253,10 @@
                 </span>
               </div>
               <div class="defense-score">
-                <span id="crownBadgeB" class="crown-badge" title="Una corona por torre lateral; tres por el núcleo">👑 <span id="crownCountB">0</span></span>
+                <span id="crownBadgeB" class="crown-badge" title="Una corona por torre lateral; tres por el núcleo">
+                  <svg class="ui-icon" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                  <span id="crownCountB">0</span>
+                </span>
                 <span id="towerHealthB" class="tower-health-badge" title="Vida restante de torres y núcleo">100%</span>
               </div>
               <div class="tabular" style="font-size:10px;font-weight:800;display:flex;align-items:center;gap:4px;">
@@ -353,7 +359,7 @@
 
       <!-- CINEMÁTICA DE VICTORIA EN 2 FASES -->
       <div id="victoryOverlay" class="hidden" data-phase="celebration" role="dialog" aria-modal="true" aria-label="Resultado de batalla" aria-live="polite">
-        <div class="vic-rays"></div>
+        <div class="vic-rays" aria-hidden="true"></div>
 
         <!-- FASE 1: CORONAS Y VICTORIA FLOTANDO SOBRE LA ARENA -->
         <div id="vicStageCelebration" class="vic-cinematic-content">
@@ -384,7 +390,10 @@
             <div id="vicStreakText" class="vic-streak hidden">🔥 2</div>
           </div>
 
-          <div id="vicCrownScore" class="vic-crown-score" aria-live="polite">👑 CORONAS 0 — 0</div>
+          <div id="vicCrownScore" class="vic-crown-score" aria-live="polite">
+            <svg class="ui-icon" aria-hidden="true"><use href="#icon-crown"></use></svg>
+            <span>CORONAS 0 — 0</span>
+          </div>
         </div>
 
         <!-- FASE 2: PANTALLA DEDICADA DE 20s PARA MVP, PROGRESO DE COPA Y VOTACIÓN -->
@@ -413,7 +422,7 @@
           <div class="vic-countdown-block">
             <div class="vic-countdown-label">SIGUIENTE BATALLA EN <strong id="vicCountdown" class="tabular">20</strong>s</div>
             <div class="vic-progress"><span class="vic-progress-fill"></span></div>
-            <div class="vic-thanks">TACTICAL ARENA · PROTOCOLO DE REDESPLIEGUE</div>
+            <div class="vic-thanks">TACTICAL ARENA · PRÓXIMO DESAFÍO</div>
           </div>
         </div>
       </div>

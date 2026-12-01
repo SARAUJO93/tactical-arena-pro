@@ -1262,9 +1262,15 @@ function triggerVictory(
   $('vicFlag').innerHTML = renderTeamFlagHtml(winObj.key, winObj.flag, 'hero');
   $('vicName').textContent = winObj.name;
   $('vicName').style.color = winObj.color;
-  $('vicMiniWinner').textContent = `🏆 ${winObj.name}`;
-  $('vicCrownScore').textContent =
-    `👑 CORONAS ${crownScoreA} — ${crownScoreB} · VIDA ${towerHealthA}% — ${towerHealthB}%${decisionLabel}`;
+  $('vicMiniWinner').textContent = winObj.name;
+  const crownScoreText = $('vicCrownScore').querySelector('span');
+  if (crownScoreText) {
+    crownScoreText.textContent =
+      `CORONAS ${crownScoreA} — ${crownScoreB} · VIDA ${towerHealthA}% — ${towerHealthB}%${decisionLabel}`;
+  } else {
+    $('vicCrownScore').textContent =
+      `CORONAS ${crownScoreA} — ${crownScoreB} · VIDA ${towerHealthA}% — ${towerHealthB}%${decisionLabel}`;
+  }
   const vicAvatar = $('vicMvpAvatar') as HTMLImageElement;
   vicAvatar.src = getAvatar(topRound.avatarUrl, topRound.user).dataUrl;
   vicAvatar.style.borderColor = mvpCosmetic ? mvpCosmetic.ringColor : '#ffd77c';

@@ -509,6 +509,12 @@ html, body {
   border-radius: 5px; font-size: 7.8px; font-weight: 900; white-space: nowrap;
 }
 .crown-badge { color: #FEF08A; background: rgba(251, 191, 36, 0.18); border: 1px solid rgba(251, 191, 36, 0.34); }
+.crown-badge .ui-icon {
+  width: 9px;
+  height: 9px;
+  color: #FDE68A;
+  stroke-width: 2;
+}
 .tower-health-badge { color: #E2E8F0; background: rgba(148, 163, 184, 0.16); }
 #hpTextA, #hpTextB { font-size: 11.5px; font-weight: 900; color: #FFFFFF; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
 #hpPctA, #hpPctB { font-size: 10px !important; font-weight: 900; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75); }
@@ -898,20 +904,27 @@ html, body {
   padding: 58px 13.5% 74px 4%;
   color: #fff; text-align: center; pointer-events: auto;
   --vic-accent: #FBBF24;
-  background: radial-gradient(ellipse at 45% 46%, rgba(4, 9, 18, 0.14) 0%, rgba(3, 7, 15, 0.62) 100%);
+  background: rgba(3, 7, 15, 0.48);
   backdrop-filter: blur(1.5px);
   -webkit-backdrop-filter: blur(1.5px);
   transition: background 0.35s ease, backdrop-filter 0.35s ease;
 }
 #victoryOverlay[data-phase="intermission"] {
-  background: radial-gradient(ellipse at 45% 42%, rgba(12, 22, 40, 0.68) 0%, rgba(4, 8, 16, 0.88) 100%);
+  background: rgba(4, 8, 16, 0.82);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
 .vic-rays {
-  position: absolute; inset: -45%; opacity: 0.14; pointer-events: none;
-  background: repeating-conic-gradient(from 0deg at 45% 48%, color-mix(in srgb, var(--vic-accent) 32%, transparent) 0deg 5deg, transparent 5deg 18deg);
-  animation: vicSpin 30s linear infinite;
+  position: absolute;
+  inset: 18% 10%;
+  opacity: 0.12;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--vic-accent) 32%, transparent);
+  border-left-color: transparent;
+  border-right-color: transparent;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+  animation: vicSpin 24s linear infinite;
 }
 
 /* FASE 1: CELEBRACIÓN Y CORONAS FLOTANDO SOBRE LA ARENA */
@@ -935,8 +948,8 @@ html, body {
   width: 100%;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 12px; border-radius: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 #victoryOverlay.show .vic-loser-plate {
   animation: vicPlateDrop 0.32s var(--ease-out) both;
@@ -969,12 +982,11 @@ html, body {
   text-shadow: 0 2px 0 rgba(2, 6, 23, 0.95), 0 4px 12px rgba(0, 0, 0, 0.85);
 }
 .vic-title {
-  color: #FDE047; font-size: 28px; font-weight: 900; letter-spacing: 0.05em;
+  color: #FDE047; font-size: 26px; font-weight: 900; letter-spacing: 0.10em;
   line-height: 1.02; margin: 0;
   text-shadow:
-    0 3px 0 #020617,
-    0 0 18px color-mix(in srgb, var(--vic-accent) 65%, transparent),
-    0 8px 22px rgba(0, 0, 0, 0.92);
+    0 2px 0 #020617,
+    0 5px 14px rgba(0, 0, 0, 0.82);
 }
 .vic-crown-rack {
   display: flex; align-items: flex-end; justify-content: center; gap: 10px;
@@ -995,8 +1007,8 @@ html, body {
 .vic-crown-slot.earned {
   color: #FDE047;
   border-color: #FACC15;
-  background: linear-gradient(160deg, rgba(250, 204, 21, 0.34), rgba(15, 23, 42, 0.92));
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.5), 0 6px 16px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(160deg, rgba(250, 204, 21, 0.24), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transform: scale(1);
 }
 #victoryOverlay.show .vic-crown-slot.earned {
@@ -1006,9 +1018,9 @@ html, body {
 #victoryOverlay.show .vic-crown-slot.earned:nth-child(3) { animation-delay: 0.24s; }
 
 .vic-winner-plate {
-  background: linear-gradient(95deg, color-mix(in srgb, var(--vic-accent) 44%, #0B1324), rgba(8, 16, 30, 0.94));
-  border-color: color-mix(in srgb, var(--vic-accent) 82%, #FFFFFF 18%);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.68), 0 0 22px color-mix(in srgb, var(--vic-accent) 30%, transparent);
+  background: linear-gradient(95deg, color-mix(in srgb, var(--vic-accent) 28%, #0B1324), rgba(8, 16, 30, 0.94));
+  border-color: color-mix(in srgb, var(--vic-accent) 58%, #FFFFFF 10%);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 .vic-flag-shell { width: 44px; height: 30px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 #vicFlag { width: 44px; height: 30px; display: flex; align-items: center; justify-content: center; }
@@ -1025,7 +1037,10 @@ html, body {
   background: rgba(249, 115, 22, 0.34); border: 1px solid rgba(251, 146, 60, 0.7); flex-shrink: 0;
 }
 .vic-crown-score {
-  padding: 4px 11px; border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px; border-radius: 999px;
   color: #FEF08A; font-size: 8.2px; font-weight: 900; letter-spacing: 0.04em;
   background: rgba(7, 13, 25, 0.88); border: 1px solid rgba(251, 191, 36, 0.45);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
@@ -1062,9 +1077,9 @@ html, body {
 .vic-mvp-card {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
   padding: 8px 10px; border-radius: 13px;
-  background: linear-gradient(120deg, rgba(251, 191, 36, 0.14), rgba(255, 255, 255, 0.04));
-  border: 1px solid rgba(245, 207, 135, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(120deg, rgba(251, 191, 36, 0.10), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(245, 207, 135, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 18px rgba(0, 0, 0, 0.22);
 }
 .vic-mvp-card img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #ffd77c; flex-shrink: 0; }
 .vic-mvp-label { display: flex; align-items: center; gap: 4px; color: #ffd77c; font-size: 7.4px; font-weight: 900; letter-spacing: 0.14em; }
