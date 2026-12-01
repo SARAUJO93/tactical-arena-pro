@@ -166,6 +166,16 @@ interface ConfettiPiece {
 const CAPS = { particles: 220, smoke: 80, shockwaves: 24, scars: 80, badges: 40 };
 const MAX_UNIT_COLLISION_RADIUS = 14;
 
+export function interpolateVictoryCamera(
+  current: number,
+  target: number,
+  dtFrames: number
+): number {
+  if (!Number.isFinite(current) || !Number.isFinite(target)) return 1;
+  const smoothing = 1 - Math.pow(0.88, Math.max(0, dtFrames));
+  return current + (target - current) * smoothing;
+}
+
 export interface ResilienceStats {
   unitCount: number;
   jetCount: number;
@@ -198,6 +208,12 @@ export class Simulation {
   baseBY = 470;
   midY = 342;
   private frame = 0;
+  private victoryCameraActive = false;
+  private victoryCameraScale = 1;
+  private victoryCameraTargetScale = 1;
+  private victoryCameraPanX = 0;
+  private victoryCameraTargetPanX = 0;
+  private victoryCameraWinner: TeamId = 'A';
 
   units: Unit[] = [];
   jets: Jet[] = [];
@@ -383,6 +399,35 @@ export class Simulation {
     while (this.shockwaves.length > 0) this.shockwavePool.release(this.shockwaves.pop()!);
     while (this.floatBadges.length > 0) this.badgePool.release(this.floatBadges.pop()!);
     while (this.confetti.length > 0) this.confettiPool.release(this.confetti.pop()!);
+  }
+
+  enterVictoryCamera(winner: TeamId): void {
+    this.victoryCameraActive = true;
+    this.victoryCameraWinner = winner;
+    const reducedMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.victoryCameraTargetScale = reducedMotion ? 0.94 : 0.86;
+    this.victoryCameraTargetPanX = winner === 'A' ? 8 : -8;
+  }
+
+  exitVictoryCamera(): void {
+    this.victoryCameraActive = false;
+    this.victoryCameraTargetScale = 1;
+    this.victoryCameraTargetPanX = 0;
+  }
+
+  private updateVictoryCamera(dtFrames: number): void {
+    this.victoryCameraScale = interpolateVictoryCamera(
+      this.victoryCameraScale,
+      this.victoryCameraTargetScale,
+      dtFrames
+    );
+    this.victoryCameraPanX = interpolateVictoryCamera(
+      this.victoryCameraPanX,
+      this.victoryCameraTargetPanX,
+      dtFrames
+    );
   }
 
   deployOrder(order: DeployOrder): void {
@@ -810,6 +855,7 @@ export class Simulation {
   }
 
   update(dtFrames: number): void {
+    this.updateVictoryCamera(dtFrames);
     if (state.towerDecayActive) return;
     const ts = state.timeScale * dtFrames;
     this.frame++;
@@ -1135,6 +1181,14 @@ export class Simulation {
     ctx.clearRect(0, 0, this.W, this.H);
     ctx.save();
     if (state.shake > 0.2) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    if (this.victoryCameraScale !== 1 || this.victoryCameraPanX !== 0) {
+      const orbit = this.victoryCameraActive
+        ? Math.sin(this.frame * 0.008) * 4 * (1 - this.victoryCameraScale)
+        : 0;
+      ctx.translate(this.W / 2 + this.victoryCameraPanX + orbit, this.H / 2);
+      ctx.scale(this.victoryCameraScale, this.victoryCameraScale);
+      ctx.translate(-this.W / 2, -this.H / 2);
+    }
 
     // Bioma detallado estilo Clash Royale (losetas cacheadas + río animado, puentes y decoración)
     this.biomeRenderer.renderBackground(
@@ -1404,6 +1458,16 @@ export class Simulation {
 
     // Partículas ambientales del bioma (luciérnagas, nieve, brasas, arena)
     this.biomeRenderer.renderAmbient(ctx, biome, this.W, this.H, this.frame);
+    if (this.victoryCameraActive) {
+      this.biomeRenderer.renderVictoryAmbience(
+        ctx,
+        biome,
+        this.W,
+        this.H,
+        this.frame,
+        this.victoryCameraWinner
+      );
+    }
 
     if (state.screenFlash > 0.02) { ctx.fillStyle = `rgba(255,255,255,${state.screenFlash * 0.55})`; ctx.fillRect(0, 0, this.W, this.H); }
     ctx.restore();

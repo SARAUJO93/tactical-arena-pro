@@ -566,6 +566,43 @@ export class BiomeRenderer {
     });
   }
 
+  renderVictoryAmbience(
+    ctx: CanvasRenderingContext2D,
+    biome: BiomeTheme,
+    W: number,
+    H: number,
+    frame: number,
+    winner: 'A' | 'B'
+  ): void {
+    const winnerY = winner === 'A' ? H * 0.31 : H * 0.69;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let ring = 0; ring < 3; ring++) {
+      const progress = ((frame * 0.012 + ring / 3) % 1);
+      const radius = 18 + progress * 70;
+      ctx.strokeStyle = hexToRgba(biome.accent, 0.32 * (1 - progress));
+      ctx.lineWidth = 1.2 + (1 - progress) * 1.8;
+      ctx.beginPath();
+      ctx.arc(W / 2, winnerY, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = hexToRgba(biome.accent, 0.22);
+    ctx.lineWidth = 1;
+    for (let lane = -1; lane <= 1; lane += 2) {
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + lane * 34, H * 0.46);
+      ctx.quadraticCurveTo(
+        W / 2 + lane * 74,
+        H * 0.5 + Math.sin(frame * 0.025) * 12,
+        W / 2 + lane * 34,
+        H * 0.54
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   renderAmbient(ctx: CanvasRenderingContext2D, biome: BiomeTheme, W: number, H: number, frame: number): void {
     this.ensureMotes(W, H);
     ctx.save();

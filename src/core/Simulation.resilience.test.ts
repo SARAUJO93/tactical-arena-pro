@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFallbackDamage } from './Simulation';
+import { calculateFallbackDamage, interpolateVictoryCamera } from './Simulation';
 
 describe('Simulation resilience', () => {
   it('normaliza daño invalido sin producir valores negativos o infinitos', () => {
@@ -15,5 +15,11 @@ describe('Simulation resilience', () => {
 
   it('acepta daño normal en frenesí sin duplicarlo por defecto', () => {
     expect(calculateFallbackDamage(11, 1, false)).toBe(11);
+  });
+
+  it('interpola la cámara de victoria hacia el zoom out', () => {
+    const zoomed = interpolateVictoryCamera(1, 0.86, 60);
+    expect(zoomed).toBeLessThan(1);
+    expect(zoomed).toBeGreaterThanOrEqual(0.86);
   });
 });

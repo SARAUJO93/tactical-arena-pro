@@ -1154,6 +1154,7 @@ function triggerVictory(
   if (!state.roundActive) return;
 
   hideBattleIntro();
+  sim.enterVictoryCamera(winner);
   const weekly = getWeeklyEventForDate();
   nextBiomeOverride = null;
   const roundLog = finalizeRound(winner, {
@@ -1292,6 +1293,7 @@ function triggerVictory(
 
 function resetRound(): void {
   victorySequenceController.cancel();
+  sim.exitVictoryCamera();
   endTakeovers();
   impactLimiter.reset();
 
