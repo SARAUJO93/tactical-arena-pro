@@ -138,6 +138,20 @@ test('permite cambiar el layout de transmisión', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-broadcast-layout', 'wide');
 });
 
+test('muestra una vista previa visible del zoom cinematográfico', async ({ page }) => {
+  await page.locator('#btnOpenPanel').click();
+  await page.locator('#btnPreviewVictoryCamera').click();
+
+  await expect(page.locator('#stageFrame')).toHaveClass(/victory-camera-active/);
+  await expect.poll(() => page.evaluate(() => {
+    const arena = window as unknown as { isVictoryCameraActive?: () => boolean };
+    return arena.isVictoryCameraActive?.() ?? false;
+  })).toBe(true);
+
+  await page.waitForTimeout(5200);
+  await expect(page.locator('#stageFrame')).not.toHaveClass(/victory-camera-active/);
+});
+
 test('permite cambiar la composición de escena', async ({ page }) => {
   await page.locator('#btnOpenPanel').click();
   await page.locator('button[data-scene-preset="cinematic"]').click();
@@ -229,6 +243,13 @@ test('puede finalizar una ronda, mostrar coronas y luego la pantalla de 20s', as
     const arena = window as unknown as { triggerVictory?: (team: 'A' | 'B') => void };
     arena.triggerVictory?.('A');
   });
+  await expect(page.locator('#stageFrame')).toHaveClass(/victory-camera-active/);
+  await expect.poll(() => page.evaluate(() => {
+    const arena = window as unknown as {
+      isVictoryCameraActive?: () => boolean;
+    };
+    return arena.isVictoryCameraActive?.() ?? false;
+  })).toBe(true);
   await page.clock.runFor(650);
   await expect(page.locator('#victoryOverlay')).not.toHaveClass(/hidden/);
   await expect(page.locator('#vicStageCelebration')).not.toHaveClass(/hidden/);

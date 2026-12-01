@@ -363,7 +363,7 @@ export class BiomeRenderer {
   private drawBridge(ctx: CanvasRenderingContext2D, biome: BiomeTheme, bx: number, midY: number): void {
     // Sombra bajo el puente
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    drawRoundRect(ctx, bx - 17, midY - 17, 36, 36, 4);
+    drawRoundRect(ctx, bx - 18, midY - 18, 38, 38, 5);
     ctx.fill();
 
     // Base del puente con un ligero bisel
@@ -374,7 +374,7 @@ export class BiomeRenderer {
     deck.addColorStop(0.82, biome.bridge[0]);
     deck.addColorStop(1, biome.bridge[2]);
     ctx.fillStyle = deck;
-    drawRoundRect(ctx, bx - 15, midY - 16, 30, 32, 3);
+    drawRoundRect(ctx, bx - 16, midY - 17, 32, 34, 4);
     ctx.fill();
 
     // Tablones / losas del puente

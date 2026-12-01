@@ -73,6 +73,23 @@ html, body {
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.58), 0 0 42px rgba(56, 189, 248, 0.08);
 }
 
+#stageFrame.victory-camera-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 44%, rgba(2, 6, 23, 0.22) 78%, rgba(2, 6, 23, 0.42) 100%);
+  opacity: 0.72;
+  animation: victoryCameraVignette 1.2s var(--ease-out) both;
+}
+
+@keyframes victoryCameraVignette {
+  from { opacity: 0; }
+  to { opacity: 0.72; }
+}
+
 :root[data-broadcast-layout="wide"] #stageFrame {
   width: min(100vw, calc(100dvh * 16 / 9));
   height: min(100dvh, calc(100vw * 9 / 16));
@@ -197,18 +214,20 @@ html, body {
 }
 
 .glass {
-  background: linear-gradient(145deg, rgba(18, 30, 49, 0.94), var(--glass-bg) 72%);
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.94) 72%);
   backdrop-filter: blur(14px) saturate(125%);
   -webkit-backdrop-filter: blur(14px) saturate(125%);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--surface-shadow), var(--surface-highlight);
+  border: 2px solid rgba(226, 232, 240, 0.16);
+  border-bottom-color: rgba(2, 6, 23, 0.82);
+  box-shadow: 0 7px 0 rgba(2, 6, 23, 0.34), 0 12px 22px rgba(2, 6, 23, 0.32), var(--surface-highlight);
 }
 .glass-soft {
-  background: linear-gradient(145deg, rgba(20, 32, 51, 0.88), var(--glass-soft) 76%);
+  background: linear-gradient(145deg, rgba(51, 65, 85, 0.92), rgba(15, 23, 42, 0.9) 76%);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
-  border: 1px solid rgba(203, 213, 225, 0.18);
-  box-shadow: var(--surface-highlight);
+  border: 2px solid rgba(226, 232, 240, 0.14);
+  border-bottom-color: rgba(2, 6, 23, 0.72);
+  box-shadow: 0 5px 0 rgba(2, 6, 23, 0.28), var(--surface-highlight);
 }
 
 #topUtilBar {
@@ -226,7 +245,9 @@ html, body {
 .util-btn {
   height: 25px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 10px;
+  border: 2px solid rgba(226, 232, 240, 0.18);
+  border-bottom-color: rgba(2, 6, 23, 0.82);
   font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -276,20 +297,21 @@ html, body {
   top: var(--sz-top);
   left: var(--sz-left);
   right: var(--sz-right);
-  height: 24px;
+  height: 26px;
   z-index: 27;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px 3px;
+  padding: 3px 9px 4px;
   overflow: hidden;
   pointer-events: none;
   color: #f8fbff;
   background: rgba(8, 20, 35, 0.97);
-  border: 1px solid rgba(175, 211, 236, 0.38);
+  border: 2px solid rgba(175, 211, 236, 0.42);
+  border-bottom-color: rgba(2, 6, 23, 0.88);
   border-left: 3px solid var(--notification-accent, #5ac8fa);
-  border-radius: 9px;
-  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32);
+  border-radius: 11px;
+  box-shadow: 0 5px 0 rgba(2, 6, 23, 0.38), 0 12px 18px rgba(0, 0, 0, 0.34);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
@@ -351,12 +373,12 @@ html, body {
 
 #onboardingTicker {
   width: 100%;
-  height: 24px;
+  height: 26px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  border-radius: 9px;
+  border-radius: 11px;
   padding: 0 8px;
   text-align: center;
   font-size: 8.8px;
@@ -392,14 +414,19 @@ html, body {
 
 .top-meta-row { display: flex; align-items: center; gap: 4px; width: 100%; }
 .score-pill, .timer-pill {
-  padding: 4px 7px;
-  border-radius: 11px;
+  padding: 5px 8px;
+  border-radius: 12px;
   display: flex; align-items: center; gap: 3px;
   flex-shrink: 0;
   font-size: 10px; font-weight: 800;
 }
 .score-pill { border-color: rgba(203, 213, 225, 0.24); }
-.timer-pill { border-color: rgba(125, 211, 252, 0.32); }
+.timer-pill {
+  border: 2px solid rgba(125, 211, 252, 0.38);
+  border-bottom-color: rgba(2, 6, 23, 0.88);
+  text-shadow: 0 1px 0 rgba(2, 6, 23, 0.9);
+  box-shadow: 0 4px 0 rgba(2, 6, 23, 0.3);
+}
 .timer-icon { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; }
 .timer-icon .ui-icon { display: none; width: 12px; height: 12px; }
 .timer-icon[data-mode="normal"] .timer-clock,
@@ -416,8 +443,10 @@ html, body {
   color: #FFFFFF;
 }
 #mvpStrip {
-  flex: 1; min-width: 0; border-radius: 11px; padding: 3px 5px;
+  flex: 1; min-width: 0; border-radius: 12px; padding: 4px 6px;
   display: flex; align-items: center; gap: 3px; overflow: hidden;
+  border-bottom-color: rgba(2, 6, 23, 0.82);
+  box-shadow: 0 5px 0 rgba(2, 6, 23, 0.24), var(--surface-highlight);
 }
 .mvp-heading {
   display: flex; align-items: center; gap: 4px; padding: 0 4px;
@@ -449,7 +478,7 @@ html, body {
 .base-card {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 4px 8px 4px 10px;
   transition: border-color 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out), transform 0.25s var(--ease-out);
 }
@@ -470,9 +499,9 @@ html, body {
 .base-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; gap: 4px; }
 .base-id { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; }
 .base-name {
-  font-size: 11px; font-weight: 900; letter-spacing: 0.055em; text-transform: uppercase;
+  font-size: 12px; font-weight: 950; letter-spacing: 0.045em; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.78);
+  text-shadow: 0 2px 0 rgba(2, 6, 23, 0.95), 0 3px 7px rgba(0, 0, 0, 0.55);
 }
 .defense-score { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .crown-badge, .tower-health-badge {
@@ -489,20 +518,22 @@ html, body {
 .shield-pill { background: rgba(34, 211, 238, 0.28); border: 1px solid rgba(103, 232, 249, 0.65); color: #CFFAFE; }
 .emp-pill { background: rgba(6, 182, 212, 0.32); border: 1px solid #67E8F9; color: #ECFEFF; }
 .hp-track {
-  width: 100%; height: 8px;
-  background: rgba(2, 6, 23, 0.8);
-  border: 1px solid rgba(203, 213, 225, 0.2);
+  width: 100%; height: 9px;
+  background: linear-gradient(180deg, #020617, #0f172a);
+  border: 2px solid rgba(15, 23, 42, 0.95);
+  outline: 1px solid rgba(226, 232, 240, 0.16);
   border-radius: 999px; overflow: hidden; position: relative;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.48), 0 2px 0 rgba(255, 255, 255, 0.05);
 }
 .hp-trail { position: absolute; inset: 0 auto 0 0; background: rgba(255, 255, 255, 0.48); border-radius: 999px; transition: width 0.45s ease-out; }
 .hp-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width 0.2s var(--ease-out); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42); }
 
 .elixir-row { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
 .elixir-track {
-  position: relative; flex: 1; height: 5px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(192, 132, 252, 0.3);
+  position: relative; flex: 1; height: 7px;
+  background: linear-gradient(180deg, #0f172a, #020617);
+  border: 2px solid rgba(15, 23, 42, 0.95);
+  outline: 1px solid rgba(216, 180, 254, 0.22);
   border-radius: 999px; overflow: hidden;
 }
 .elixir-fill {

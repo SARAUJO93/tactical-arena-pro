@@ -1422,6 +1422,7 @@ const settings = new SettingsPanel({
   platformManager,
   applyBroadcastLayout: (id) => broadcastLayoutManager.apply(id),
   applyScenePreset: (id) => sceneComposerManager.apply(id),
+  previewVictoryCamera: () => sim.previewVictoryCamera(),
   setSceneOverrides: (overrides) => sceneComposerManager.setOverrides(overrides),
   resetSceneOverrides: () => sceneComposerManager.resetOverrides(),
   listScenes: () => sceneComposerManager.library.list(),
@@ -1511,6 +1512,8 @@ const bootstrap = new ApplicationBootstrap({
     exposeDemoDebugHooks({
       triggerVictory,
       startWorldCup,
+      isVictoryCameraActive: () => sim.isVictoryCameraActive(),
+      previewVictoryCamera: () => sim.previewVictoryCamera(),
     });
   },
 });

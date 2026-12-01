@@ -60,6 +60,7 @@ export interface SettingsPanelDeps {
   platformManager: PlatformManager;
   applyBroadcastLayout: (id: BroadcastLayoutId) => void;
   applyScenePreset: (id: ScenePresetId) => void;
+  previewVictoryCamera: () => void;
   setSceneOverrides: (overrides: Partial<{
     hudInset: number;
     notificationTop: number;
@@ -942,6 +943,10 @@ export class SettingsPanel {
 
   private bindEvents(): void {
     const { synth, platformManager } = this.deps;
+
+    document.getElementById('btnPreviewVictoryCamera')?.addEventListener('click', () => {
+      this.deps.previewVictoryCamera();
+    });
 
     $('btnSaveCustomBiome').addEventListener('click', () => {
       const name = ($('inCustomBiomeName') as HTMLInputElement).value;

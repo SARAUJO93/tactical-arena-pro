@@ -4,6 +4,8 @@ import { state } from '../core/GameState';
 export interface DemoControlDeps {
   triggerVictory: (team: TeamId) => void;
   startWorldCup: () => void;
+  isVictoryCameraActive?: () => boolean;
+  previewVictoryCamera?: () => void;
 }
 
 export function manualTestGift(team: TeamId, tier: number): void {
@@ -62,4 +64,10 @@ export function exposeDemoDebugHooks(deps: DemoControlDeps): void {
   const debugWindow = window as unknown as Record<string, unknown>;
   debugWindow.triggerVictory = deps.triggerVictory;
   debugWindow.startWorldCup = deps.startWorldCup;
+  if (deps.isVictoryCameraActive) {
+    debugWindow.isVictoryCameraActive = deps.isVictoryCameraActive;
+  }
+  if (deps.previewVictoryCamera) {
+    debugWindow.previewVictoryCamera = deps.previewVictoryCamera;
+  }
 }

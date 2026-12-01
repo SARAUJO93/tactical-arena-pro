@@ -214,6 +214,7 @@ export class Simulation {
   private victoryCameraPanX = 0;
   private victoryCameraTargetPanX = 0;
   private victoryCameraWinner: TeamId = 'A';
+  private victoryCameraPreviewTimer: ReturnType<typeof setTimeout> | null = null;
 
   units: Unit[] = [];
   jets: Jet[] = [];
@@ -404,17 +405,40 @@ export class Simulation {
   enterVictoryCamera(winner: TeamId): void {
     this.victoryCameraActive = true;
     this.victoryCameraWinner = winner;
+    this.stageFrame.classList.add('victory-camera-active');
+    this.stageFrame.dataset.cinematicWinner = winner;
     const reducedMotion = typeof window !== 'undefined'
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.victoryCameraTargetScale = reducedMotion ? 0.94 : 0.86;
+    this.victoryCameraTargetScale = reducedMotion ? 0.94 : 0.78;
     this.victoryCameraTargetPanX = winner === 'A' ? 8 : -8;
   }
 
   exitVictoryCamera(): void {
+    if (this.victoryCameraPreviewTimer) {
+      clearTimeout(this.victoryCameraPreviewTimer);
+      this.victoryCameraPreviewTimer = null;
+    }
     this.victoryCameraActive = false;
     this.victoryCameraTargetScale = 1;
     this.victoryCameraTargetPanX = 0;
+    this.stageFrame.classList.remove('victory-camera-active');
+    delete this.stageFrame.dataset.cinematicWinner;
+  }
+
+  isVictoryCameraActive(): boolean {
+    return this.victoryCameraActive;
+  }
+
+  previewVictoryCamera(durationMs = 5000): void {
+    this.enterVictoryCamera('A');
+    if (this.victoryCameraPreviewTimer) {
+      clearTimeout(this.victoryCameraPreviewTimer);
+    }
+    this.victoryCameraPreviewTimer = setTimeout(() => {
+      this.exitVictoryCamera();
+      this.victoryCameraPreviewTimer = null;
+    }, durationMs);
   }
 
   private updateVictoryCamera(dtFrames: number): void {
@@ -1488,11 +1512,11 @@ export class Simulation {
       ctx.fillStyle = 'rgba(2,6,23,0.3)';
       ctx.beginPath(); ctx.ellipse(2, 4, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = biome.tower.platform;
-      drawRoundRect(ctx, -14, -14, 28, 28, 7); ctx.fill();
+      drawRoundRect(ctx, -15, -15, 30, 30, 8); ctx.fill();
       ctx.fillStyle = sd.flash > 0 ? '#FFFFFF' : biome.tower.wall;
       ctx.strokeStyle = baseObj.empTimer > 0 ? '#22D3EE' : baseObj.color;
-      drawRoundRect(ctx, -11, -11, 22, 22, 5); ctx.fill();
-      ctx.strokeStyle = 'rgba(2,6,23,0.78)'; ctx.lineWidth = 2.5; ctx.stroke();
+      drawRoundRect(ctx, -12, -12, 24, 24, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(2,6,23,0.9)'; ctx.lineWidth = 3.2; ctx.stroke();
       ctx.strokeStyle = baseObj.empTimer > 0 ? '#22D3EE' : baseObj.color; ctx.lineWidth = 1.3; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-7, -8, 14, 2);
       ctx.fillStyle = biome.tower.trim;
@@ -1531,6 +1555,8 @@ export class Simulation {
 
     ctx.fillStyle = 'rgba(2,6,23,0.38)';
     ctx.beginPath(); ctx.ellipse(3, 16, 29, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.ellipse(-4, -20, 18, 5, -0.08, 0, Math.PI * 2); ctx.fill();
 
     ctx.fillStyle = biome.tower.platform;
     ctx.beginPath();
