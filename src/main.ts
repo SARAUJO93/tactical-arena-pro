@@ -1277,9 +1277,9 @@ function triggerVictory(
   $('vicMvpUser').textContent = mvpCosmetic ? `${mvpCosmetic.emblem} ${topRound.user}` : topRound.user;
   $('vicMvpScore').textContent = `${topRound.score.toLocaleString()} pts · Récord S${String(state.currentSeason.index).padStart(2, '0')}: ${seasonPeak.toLocaleString()}`;
   $('vicStreakText').classList.toggle('hidden', !(!cupWasActive && state.tournamentMode && winObj.streak >= 1));
-  $('vicStreakText').textContent = `🔥 ${winObj.streak}`;
+  $('vicStreakText').textContent = `${winObj.streak} Racha`;
   if (worldCupCompleted && state.worldCup.champion) {
-    $('vicChallengerBanner').textContent = `🏆 CAMPEÓN DE LA COPA: ${state.worldCup.champion.name} · NUEVA COPA EN MARCHA`;
+    $('vicChallengerBanner').textContent = `CAMPEÓN DE LA COPA: ${state.worldCup.champion.name} · NUEVA COPA`;
     $('vicChallengerBanner').classList.remove('hidden');
   } else if (cupWasActive) {
     $('vicChallengerBanner').classList.add('hidden');

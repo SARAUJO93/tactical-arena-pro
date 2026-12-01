@@ -131,6 +131,10 @@ export class BiomeRenderer {
     off.lineWidth = 1;
     drawRoundRect(off, arenaX - 5.5, arenaTop - 5.5, arenaW + 11, arenaH + 11, 15);
     off.stroke();
+    off.strokeStyle = 'rgba(2,6,23,0.30)';
+    off.lineWidth = 1.4;
+    drawRoundRect(off, arenaX - 8.5, arenaTop - 8.5, arenaW + 17, arenaH + 17, 18);
+    off.stroke();
 
     // Suelo base de la arena
     const groundGrad = off.createLinearGradient(0, arenaTop, 0, arenaBot);
@@ -152,7 +156,12 @@ export class BiomeRenderer {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if ((r + c) % 2 === 0) {
-          off.fillStyle = biome.id === 'frost' ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.045)';
+          const edgeDetail = r === 0 || c === 0 || r === rows - 1 || c === cols - 1;
+          off.fillStyle = biome.id === 'frost'
+            ? 'rgba(255,255,255,0.09)'
+            : edgeDetail
+              ? 'rgba(255,255,255,0.065)'
+              : 'rgba(255,255,255,0.045)';
           off.fillRect(arenaX + c * tileSize, arenaTop + r * tileSize, tileSize, tileSize);
         } else {
           off.fillStyle = 'rgba(0,0,0,0.035)';
@@ -372,6 +381,10 @@ export class BiomeRenderer {
     // Sombra bajo el puente
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     drawRoundRect(ctx, bx - 18, midY - 18, 38, 38, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(bx, midY + 20, 22, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Base del puente con un ligero bisel

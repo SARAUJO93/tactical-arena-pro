@@ -36,7 +36,7 @@ html, body {
   height: 100dvh;
   background: radial-gradient(ellipse at 50% 18%, #142238 0%, #080e19 46%, var(--bg-outer) 82%);
   color: var(--text-main);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-family: "Arial Black", Impact, "Franklin Gothic Heavy", "Segoe UI Black", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow: hidden;
@@ -904,13 +904,15 @@ html, body {
   padding: 58px 13.5% 74px 4%;
   color: #fff; text-align: center; pointer-events: auto;
   --vic-accent: #FBBF24;
-  background: rgba(3, 7, 15, 0.48);
+  background:
+    linear-gradient(90deg, rgba(3, 7, 15, 0.26), rgba(3, 7, 15, 0.08) 50%, rgba(3, 7, 15, 0.26));
   backdrop-filter: blur(1.5px);
   -webkit-backdrop-filter: blur(1.5px);
   transition: background 0.35s ease, backdrop-filter 0.35s ease;
 }
 #victoryOverlay[data-phase="intermission"] {
-  background: rgba(4, 8, 16, 0.82);
+  background:
+    linear-gradient(180deg, rgba(4, 8, 16, 0.48) 0%, rgba(4, 8, 16, 0.78) 100%);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -958,8 +960,14 @@ html, body {
   animation: vicPlateRise 0.36s var(--ease-out) 0.08s both;
 }
 .vic-loser-plate {
-  background: linear-gradient(90deg, rgba(153, 27, 27, 0.88), rgba(15, 23, 42, 0.92));
-  border-color: rgba(248, 113, 113, 0.55);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.07), transparent 24%),
+    linear-gradient(90deg, #6f2429, #4b1d24 72%, #32161d);
+  border: 2px solid #2a1317;
+  box-shadow:
+    0 7px 0 #1b0d11,
+    0 12px 22px rgba(0, 0, 0, 0.58),
+    inset 0 2px 0 rgba(255, 255, 255, 0.10);
 }
 .vic-side-flag { display: inline-flex; align-items: center; flex-shrink: 0; }
 .vic-side-name {
@@ -976,39 +984,54 @@ html, body {
   width: 100%;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 2px 0;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.42));
 }
 .vic-vs-pill {
   font-size: 9.5px; font-weight: 900; letter-spacing: 0.2em; color: #FFFFFF;
+  font-family: "Arial Black", Impact, "Segoe UI Black", system-ui, sans-serif;
   text-shadow: 0 2px 0 rgba(2, 6, 23, 0.95), 0 4px 12px rgba(0, 0, 0, 0.85);
 }
 .vic-title {
-  color: #FDE047; font-size: 26px; font-weight: 900; letter-spacing: 0.10em;
+  color: #FDE047; font-size: 29px; font-weight: 950; letter-spacing: 0.02em;
+  font-family: "Arial Black", Impact, "Segoe UI Black", system-ui, sans-serif;
   line-height: 1.02; margin: 0;
+  -webkit-text-stroke: 1px #6f5313;
   text-shadow:
-    0 2px 0 #020617,
-    0 5px 14px rgba(0, 0, 0, 0.82);
+    0 3px 0 #171a24,
+    0 6px 0 #0b0d14,
+    0 9px 12px rgba(0, 0, 0, 0.72);
 }
 .vic-crown-rack {
   display: flex; align-items: flex-end; justify-content: center; gap: 10px;
   margin: 4px 0 0;
 }
 .vic-crown-slot {
-  width: 42px; height: 34px; border-radius: 10px;
+  width: 46px; height: 38px; border-radius: 12px 12px 7px 7px;
   display: grid; place-items: center;
-  background: rgba(6, 12, 24, 0.82);
-  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background:
+    linear-gradient(145deg, rgba(255,255,255,0.09), transparent 32%),
+    #172238;
+  border: 2px solid #0a1020;
   color: rgba(148, 163, 184, 0.3);
   transform: scale(0.88);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 5px 0 #080d18,
+    0 10px 16px rgba(0, 0, 0, 0.46),
+    inset 0 2px 0 rgba(255, 255, 255, 0.08);
 }
 .vic-crown-slot:nth-child(2) { width: 48px; height: 38px; }
 .vic-crown-slot .ui-icon { width: 21px; height: 21px; }
 .vic-crown-slot:nth-child(2) .ui-icon { width: 24px; height: 24px; }
 .vic-crown-slot.earned {
   color: #FDE047;
-  border-color: #FACC15;
-  background: linear-gradient(160deg, rgba(250, 204, 21, 0.24), rgba(15, 23, 42, 0.94));
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  border-color: #7a5412;
+  background:
+    linear-gradient(145deg, rgba(255,255,255,0.42), transparent 26%),
+    linear-gradient(160deg, #ffe45c 0%, #f59e0b 48%, #a86a12 100%);
+  box-shadow:
+    0 5px 0 #704d12,
+    0 10px 18px rgba(0, 0, 0, 0.60),
+    inset 0 2px 0 rgba(255, 255, 255, 0.34);
   transform: scale(1);
 }
 #victoryOverlay.show .vic-crown-slot.earned {
@@ -1018,9 +1041,14 @@ html, body {
 #victoryOverlay.show .vic-crown-slot.earned:nth-child(3) { animation-delay: 0.24s; }
 
 .vic-winner-plate {
-  background: linear-gradient(95deg, color-mix(in srgb, var(--vic-accent) 28%, #0B1324), rgba(8, 16, 30, 0.94));
-  border-color: color-mix(in srgb, var(--vic-accent) 58%, #FFFFFF 10%);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.12), transparent 28%),
+    linear-gradient(95deg, color-mix(in srgb, var(--vic-accent) 35%, #19344a), #10253a);
+  border: 2px solid #08111e;
+  box-shadow:
+    0 7px 0 #07101b,
+    0 12px 24px rgba(0, 0, 0, 0.62),
+    inset 0 2px 0 rgba(255, 255, 255, 0.12);
 }
 .vic-flag-shell { width: 44px; height: 30px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 #vicFlag { width: 44px; height: 30px; display: flex; align-items: center; justify-content: center; }
@@ -1028,6 +1056,7 @@ html, body {
 .vic-subtitle { color: #E2E8F0; font-size: 7.2px; font-weight: 800; letter-spacing: 0.16em; }
 #vicName {
   font-size: 15px; font-weight: 900; text-transform: uppercase;
+  font-family: "Arial Black", Impact, "Segoe UI Black", system-ui, sans-serif;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
@@ -1050,13 +1079,15 @@ html, body {
 .vic-intermission-card {
   position: relative; z-index: 2; width: 100%;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 14px 12px 13px; border-radius: 20px;
-  background: linear-gradient(160deg, rgba(14, 24, 42, 0.94), rgba(6, 11, 20, 0.97));
-  border: 1.5px solid color-mix(in srgb, var(--vic-accent) 45%, rgba(226, 232, 240, 0.28));
+  padding: 14px 12px 13px; border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.07), transparent 24%),
+    linear-gradient(160deg, #26364d, #101827);
+  border: 3px solid #0a101b;
   box-shadow:
-    0 22px 60px rgba(0, 0, 0, 0.65),
-    0 0 32px color-mix(in srgb, var(--vic-accent) 18%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 9px 0 #080d16,
+    0 20px 42px rgba(0, 0, 0, 0.68),
+    inset 0 2px 0 rgba(255, 255, 255, 0.10);
   animation: vicCardIn 0.34s var(--ease-out) both;
 }
 .vic-intermission-head {
@@ -1077,14 +1108,23 @@ html, body {
 .vic-mvp-card {
   width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
   padding: 8px 10px; border-radius: 13px;
-  background: linear-gradient(120deg, rgba(251, 191, 36, 0.10), rgba(255, 255, 255, 0.025));
-  border: 1px solid rgba(245, 207, 135, 0.26);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 18px rgba(0, 0, 0, 0.22);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.11), transparent 28%),
+    linear-gradient(120deg, #7a5517, #3e2b12);
+  border: 2px solid #24180a;
+  box-shadow:
+    0 5px 0 #1b1208,
+    inset 0 2px 0 rgba(255, 255, 255, 0.10);
 }
-.vic-mvp-card img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #ffd77c; flex-shrink: 0; }
+.vic-mvp-card img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; border: 2px solid #6f4d15; flex-shrink: 0; }
 .vic-mvp-label { display: flex; align-items: center; gap: 4px; color: #ffd77c; font-size: 7.4px; font-weight: 900; letter-spacing: 0.14em; }
 .vic-mvp-label .ui-icon { width: 10px; height: 10px; }
 #vicMvpUser { color: #fff; font-size: 11px; font-weight: 800; }
+#vicMvpUser,
+.vic-mini-winner,
+.vic-countdown-label {
+  font-family: "Arial Black", Impact, "Segoe UI Black", system-ui, sans-serif;
+}
 #vicMvpScore { color: #d8e5f3; font-size: 8.2px; }
 
 /* PROGRESO DE COPA MUNDIAL EN INTERMEDIO 20s */

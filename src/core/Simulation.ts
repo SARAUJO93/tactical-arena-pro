@@ -410,8 +410,8 @@ export class Simulation {
     const reducedMotion = typeof window !== 'undefined'
       && typeof window.matchMedia === 'function'
       && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.victoryCameraTargetScale = reducedMotion ? 0.94 : 0.78;
-    this.victoryCameraTargetPanX = winner === 'A' ? 8 : -8;
+    this.victoryCameraTargetScale = reducedMotion ? 0.92 : 0.72;
+    this.victoryCameraTargetPanX = winner === 'A' ? 5 : -5;
   }
 
   exitVictoryCamera(): void {
@@ -618,12 +618,12 @@ export class Simulation {
     this.spawnExplosion(this.safeCenterX, winner === 'A' ? this.baseBY : this.baseAY, winObj.color, 'nuclear');
     while (this.confetti.length > 0) this.confettiPool.release(this.confetti.pop()!);
     const pal = [winObj.color, '#FBBF24', '#FFFFFF', '#FB7185'];
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 48; i++) {
       const c = this.confettiPool.acquire();
       c.x = this.safeCenterX + (Math.random() - 0.5) * 60;
       c.y = this.midY;
-      c.vx = (Math.random() - 0.5) * 11;
-      c.vy = (Math.random() - 0.85) * 14;
+      c.vx = (Math.random() - 0.5) * 7;
+      c.vy = (Math.random() - 0.85) * 10;
       c.size = 4 + Math.random() * 4;
       c.color = pal[Math.floor(Math.random() * pal.length)];
       c.rot = Math.random() * Math.PI * 2;
@@ -1274,6 +1274,14 @@ export class Simulation {
         ctx.beginPath(); ctx.arc(-0.2, -3.2, 2.8, Math.PI, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#CBD5E1';
         ctx.beginPath(); ctx.arc(-0.2, -3.2, 2.1, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(-3.4, -4.7);
+        ctx.quadraticCurveTo(-1.8, -7.0, 0.7, -5.7);
+        ctx.lineTo(2.8, -4.4);
+        ctx.lineTo(-3.4, -4.2);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = '#101827'; ctx.fillRect(0.1, -3.7, 1.9, 1.1);
         ctx.fillStyle = col;
         ctx.beginPath(); ctx.arc(-3, -0.5, 1.2, 0, Math.PI * 2); ctx.fill();
@@ -1304,6 +1312,10 @@ export class Simulation {
         ctx.moveTo(-9, -5); ctx.lineTo(-6, -6.3); ctx.lineTo(5, -6.3);
         ctx.lineTo(10, -3.1); ctx.lineTo(10, 3.1); ctx.lineTo(5, 6.3);
         ctx.lineTo(-6, 6.3); ctx.lineTo(-9, 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.beginPath();
+        ctx.moveTo(-6, -5.4); ctx.lineTo(4, -5.4); ctx.lineTo(7, -3);
+        ctx.lineTo(-7, -3); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = 'rgba(2,6,23,0.95)'; ctx.lineWidth = 2.7; ctx.stroke();
         ctx.strokeStyle = u.empStun > 0 ? '#22D3EE' : u.veteranRank > 1 ? '#FBBF24' : col; ctx.lineWidth = 1.1; ctx.stroke();
         ctx.fillStyle = 'rgba(255,255,255,0.14)';
@@ -1513,10 +1525,20 @@ export class Simulation {
       ctx.beginPath(); ctx.ellipse(2, 4, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = biome.tower.platform;
       drawRoundRect(ctx, -15, -15, 30, 30, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-10, -12);
+      ctx.quadraticCurveTo(0, -16, 10, -12);
+      ctx.stroke();
       ctx.fillStyle = sd.flash > 0 ? '#FFFFFF' : biome.tower.wall;
       ctx.strokeStyle = baseObj.empTimer > 0 ? '#22D3EE' : baseObj.color;
       drawRoundRect(ctx, -12, -12, 24, 24, 6); ctx.fill();
       ctx.strokeStyle = 'rgba(2,6,23,0.9)'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath();
+      ctx.moveTo(-8, -9); ctx.lineTo(6, -9); ctx.lineTo(9, -6);
+      ctx.lineTo(-9, -6); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = baseObj.empTimer > 0 ? '#22D3EE' : baseObj.color; ctx.lineWidth = 1.3; ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(-7, -8, 14, 2);
       ctx.fillStyle = biome.tower.trim;
@@ -1555,6 +1577,8 @@ export class Simulation {
 
     ctx.fillStyle = 'rgba(2,6,23,0.38)';
     ctx.beginPath(); ctx.ellipse(3, 16, 29, 11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(2,6,23,0.18)';
+    ctx.beginPath(); ctx.ellipse(3, 18, 34, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.beginPath(); ctx.ellipse(-4, -20, 18, 5, -0.08, 0, Math.PI * 2); ctx.fill();
 
@@ -1562,6 +1586,13 @@ export class Simulation {
     ctx.beginPath();
     for (let s = 0; s < 6; s++) { const a = (Math.PI / 3) * s; if (s === 0) ctx.moveTo(Math.cos(a) * 30, Math.sin(a) * 24); else ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 24); }
     ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.beginPath();
+    ctx.moveTo(-20, -8);
+    ctx.quadraticCurveTo(-8, -21, 8, -20);
+    ctx.quadraticCurveTo(-2, -14, -20, -8);
+    ctx.closePath();
+    ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = biome.tower.stroke; ctx.stroke();
 
     ctx.beginPath();
@@ -1573,6 +1604,14 @@ export class Simulation {
     towerWall.addColorStop(1, hexToRgba('#0F172A', 0.18));
     ctx.fillStyle = towerWall; ctx.fill();
     ctx.lineWidth = 2.2; ctx.strokeStyle = baseObj.empTimer > 0 ? '#22D3EE' : biome.tower.stroke; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath();
+    ctx.moveTo(-21, -11);
+    ctx.quadraticCurveTo(-8, -24, 10, -19);
+    ctx.lineTo(4, -13);
+    ctx.quadraticCurveTo(-9, -17, -21, -11);
+    ctx.closePath();
+    ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.26)'; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.ellipse(0, -8, 15, 4.5, 0, Math.PI, Math.PI * 2); ctx.stroke();
 
