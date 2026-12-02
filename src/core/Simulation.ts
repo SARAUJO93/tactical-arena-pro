@@ -29,6 +29,7 @@ interface Unit {
   angle: number; turretAngle: number;
   bobPhase: number; recoil: number; trackTimer: number;
   muzzleFlash: number; empStun: number; hackedFlash: number;
+  travel: number; // distancia acumulada en px (ruedas y oruga)
 }
 
 interface Jet {
@@ -165,6 +166,8 @@ interface ConfettiPiece {
 
 const CAPS = { particles: 220, smoke: 80, shockwaves: 24, scars: 80, badges: 40 };
 const MAX_UNIT_COLLISION_RADIUS = 14;
+const TANK_WHEEL_RADIUS = 2.2;
+const TANK_CLEAT_PITCH = 3.2;
 
 export function interpolateVictoryCamera(
   current: number,
@@ -492,6 +495,7 @@ export class Simulation {
           muzzleFlash: 0,
           empStun: 0,
           hackedFlash: 0,
+          travel: 0,
         });
       }
       if (order.isTapBadge && order.user) {
@@ -531,6 +535,7 @@ export class Simulation {
         muzzleFlash: 0,
         empStun: 0,
         hackedFlash: 0,
+        travel: 0,
       });
       this.synth.playSFX('deploy_tank');
     } else if (order.kind === 'JET') {
@@ -668,6 +673,23 @@ export class Simulation {
   private addScar(type: Scar['type'], x: number, y: number, r: number, angle = 0): void {
     if (this.scars.length >= CAPS.scars) this.scars.shift();
     this.scars.push({ type, x, y, r, angle, alpha: type === 'tread' ? 0.24 : 0.72 });
+  }
+
+  private emitTreadDust(x: number, y: number): void {
+    if (this.smokePlumes.length >= CAPS.smoke) {
+      const old = this.smokePlumes.shift();
+      if (old) this.smokePool.release(old);
+    }
+    const sm = this.smokePool.acquire();
+    sm.x = x + (Math.random() - 0.5) * 8;
+    sm.y = y + 6;
+    sm.vx = (Math.random() - 0.5) * 0.25;
+    sm.vy = -0.15 - Math.random() * 0.2;
+    sm.r = 2.2 + Math.random() * 1.4;
+    sm.grow = 0.09;
+    sm.alpha = 0.22;
+    sm.decay = 0.02;
+    this.smokePlumes.push(sm);
   }
 
   private emitDamageSmoke(x: number, y: number, intense: boolean): void {
@@ -979,6 +1001,8 @@ export class Simulation {
 
       if (targetD2 > u.range * u.range) {
         u.angle = moveAng;
+        const prevX = u.x;
+        const prevY = u.y;
         const nx = u.x + (Math.cos(moveAng) * u.speed + sepX) * speedMult;
         const ny = u.y + (Math.sin(moveAng) * u.speed + sepY) * speedMult;
         const inRiver = Math.abs(ny - this.midY) < 14;
@@ -990,6 +1014,11 @@ export class Simulation {
 
         if (u.type === 'soldier') u.bobPhase += 0.32 * speedMult;
         else if (++u.trackTimer % 14 === 0) this.addScar('tread', u.x, u.y, 10, u.angle);
+
+        if (u.type === 'tank') {
+          u.travel += Math.hypot(u.x - prevX, u.y - prevY);
+          if (u.travel % 18 < 1.2) this.emitTreadDust(u.x, u.y);
+        }
       } else {
         u.x += sepX * 0.3 * ts;
         if (u.type === 'soldier') u.angle = aimAng;
@@ -1296,17 +1325,65 @@ export class Simulation {
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0.5, 0, 2.2, 0, Math.PI * 2); ctx.fill();
       } else {
         ctx.save(); ctx.rotate(u.angle);
+
+        const wheelAngle = u.travel / TANK_WHEEL_RADIUS;
+        const cleatOffset = ((u.travel % TANK_CLEAT_PITCH) + TANK_CLEAT_PITCH) % TANK_CLEAT_PITCH;
+
         for (let track = -1; track <= 1; track += 2) {
           const trackY = track * 8.7;
+
+          // Banda de la oruga
           ctx.fillStyle = '#080D17';
-          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2); ctx.fill();
-          ctx.strokeStyle = 'rgba(148,163,184,0.42)'; ctx.lineWidth = 0.65;
-          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2); ctx.stroke();
+          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          ctx.fill();
+
+          // Tacos que avanzan con el movimiento (tintados por equipo)
+          ctx.save();
+          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          ctx.clip();
+          ctx.fillStyle = hexToRgba(col, 0.55);
+          for (let x = -11 - TANK_CLEAT_PITCH + cleatOffset; x < 11; x += TANK_CLEAT_PITCH) {
+            ctx.fillRect(x, trackY - 2.4, 1.1, 4.8);
+          }
+          ctx.restore();
+
+          // Borde de la banda
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+          ctx.lineWidth = 0.65;
+          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          ctx.stroke();
+
+          // Ruedas con radios giratorios
           for (let wheel = 0; wheel < 4; wheel++) {
-            ctx.fillStyle = wheel % 2 === 0 ? '#94A3B8' : '#475569';
-            ctx.beginPath(); ctx.arc(-7.5 + wheel * 5, trackY, 1.1, 0, Math.PI * 2); ctx.fill();
+            const wx = -7.5 + wheel * 5;
+
+            ctx.fillStyle = '#1E293B'; // neumático
+            ctx.beginPath();
+            ctx.arc(wx, trackY, 1.9, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = wheel % 2 === 0 ? '#94A3B8' : '#64748B'; // llanta
+            ctx.beginPath();
+            ctx.arc(wx, trackY, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)'; // radios
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            for (let s = 0; s < 3; s++) {
+              const a = wheelAngle + s * ((Math.PI * 2) / 3);
+              ctx.moveTo(wx, trackY);
+              ctx.lineTo(wx + Math.cos(a) * 1.45, trackY + Math.sin(a) * 1.45);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = '#E2E8F0'; // buje
+            ctx.beginPath();
+            ctx.arc(wx, trackY, 0.45, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
+
         ctx.fillStyle = '#22334A';
         ctx.beginPath();
         ctx.moveTo(-9, -5); ctx.lineTo(-6, -6.3); ctx.lineTo(5, -6.3);
