@@ -6,6 +6,7 @@ import { getCosmeticFrameFromBadges } from '../systems/SeasonPass';
 import { getActiveBiome } from '../config/biomes';
 import { BiomeRenderer } from '../render/BiomeRenderer';
 import { SynthEngine } from '../audio/SynthEngine';
+import { ELIXIR_CONFIG, getGroundUnitSlots } from '../systems/ElixirSystem';
 import { ObjectPool } from '../utils/ObjectPool';
 import { SpatialGrid } from '../utils/SpatialGrid';
 
@@ -23,6 +24,7 @@ interface Unit {
   avatarUrl: string;
   veteranRank: number;
   x: number; y: number;
+  prevX: number; prevY: number;
   hp: number; maxHp: number;
   speed: number; range: number; damage: number; splash: number;
   fireRate: number; cooldown: number; radius: number;
@@ -40,6 +42,7 @@ interface Jet {
   veteranRank: number;
   x: number;
   y: number;
+  prevX: number; prevY: number;
   speed: number;
   angle: number;
   bombsLeft: number;
@@ -185,6 +188,27 @@ export interface ResilienceStats {
   visualEffectCount: number;
 }
 
+export function calculateSoftRepulsion(dx:number,dy:number,min:number,angle=0):Point {
+ if (![dx,dy,min].every(Number.isFinite)||min<=0) return {x:0,y:0};
+ const d2=dx*dx+dy*dy; if(d2>=min*min)return {x:0,y:0};
+ if(d2<=0.01)return {x:Math.cos(angle)*0.75,y:Math.sin(angle)*0.75};
+ const d=Math.sqrt(d2), force=Math.min(0.75,Math.max(0.08,(min-d)*0.12));
+ return {x:dx/d*force,y:dy/d*force};
+}
+export function limitSeparationVector(x:number,y:number,max:number):Point {
+ const sx=Number.isFinite(x)?x:0,sy=Number.isFinite(y)?y:0,m=Number.isFinite(max)?Math.max(0,max):0,l=Math.hypot(sx,sy);
+ if(l<=m||l===0)return {x:sx,y:sy}; return {x:sx*m/l,y:sy*m/l};
+}
+export function composeSteeringVector(dx:number,dy:number,speed:number,sx:number,sy:number,bx=0,by=0):Point {
+ const v=Math.max(0,Number.isFinite(speed)?speed:0),x=dx*v+sx*0.45+bx,y=dy*v+sy*0.45+by;
+ const forward=Math.max(v*0.65,Math.min(v*1.15,x*dx+y*dy)),side=Math.max(-v*0.55,Math.min(v*0.55,x*-dy+y*dx));
+ return {x:dx*forward-dy*side,y:dy*forward+dx*side};
+}
+export function interpolatePosition(previous:number,current:number,alpha:number):number {
+ if(!Number.isFinite(current))return Number.isFinite(previous)?previous:0;
+ if(!Number.isFinite(previous))return current;
+ const t=Number.isFinite(alpha)?Math.max(0,Math.min(1,alpha)):1;return previous+(current-previous)*t;
+}
 export function calculateFallbackDamage(
   rawAmount: number,
   dmgMultiplier: number,
@@ -456,10 +480,16 @@ export class Simulation {
     );
   }
 
+  private chooseSpawnLane(team:TeamId):0|1 {
+    const counts:[number,number]=[0,0]; for(const u of this.units)if(u.team===team&&u.hp>0)counts[u.lane]++;
+    return counts[0]===counts[1]?(Math.random()<0.5?0:1):(counts[0]<counts[1]?0:1);
+  }
   deployOrder(order: DeployOrder): void {
     if (!state.roundActive || state.towerDecayActive) return;
+    if(order.kind==='JET'){if(this.getJetCount(order.team)>=ELIXIR_CONFIG.MAX_JETS_PER_TEAM)return;}
+    else if(this.getUnitCount(order.team)+getGroundUnitSlots(order.kind)>ELIXIR_CONFIG.MAX_UNITS_PER_TEAM)return;
     const isA = order.team === 'A';
-    const lane: 0 | 1 = Math.random() < 0.5 ? 0 : 1;
+    const lane: 0 | 1 = this.chooseSpawnLane(order.team);
     const laneX = this.getBridgeX(lane) + (Math.random() - 0.5) * 14;
     const vetMultHp = (1 + (order.veteranRank - 1) * 0.35) * (state.frenzyActive ? 1.25 : 1);
     const vetMultDmg = 1 + (order.veteranRank - 1) * 0.22;
@@ -467,6 +497,7 @@ export class Simulation {
     if (order.kind === 'INFANTRY') {
       const spawnY = isA ? this.baseAY + 20 : this.baseBY - 20;
       for (let i = 0; i < 3; i++) {
+        const soldierX = Math.max(this.safeLeft+10,Math.min(this.safeRight-10,laneX+(i-1)*9)); const soldierY=spawnY+(Math.random()-0.5)*6;
         this.units.push({
           type: 'soldier',
           team: order.team,
@@ -475,8 +506,7 @@ export class Simulation {
           owner: i === 0 ? order.user : '',
           avatarUrl: i === 0 ? order.avatarUrl : '',
           veteranRank: order.veteranRank,
-          x: Math.max(this.safeLeft + 10, Math.min(this.safeRight - 10, laneX + (i - 1) * 9)),
-          y: spawnY + (Math.random() - 0.5) * 6,
+          x: soldierX, y: soldierY, prevX: soldierX, prevY: soldierY,
           hp: Math.round(56 * vetMultHp),
           maxHp: Math.round(56 * vetMultHp),
           speed: 1.0 + Math.random() * 0.12,
@@ -508,6 +538,7 @@ export class Simulation {
       }
       this.synth.playSFX('deploy_infantry');
     } else if (order.kind === 'TANK') {
+      const tankY=isA?this.baseAY+24:this.baseBY-24;
       this.units.push({
         type: 'tank',
         team: order.team,
@@ -515,8 +546,7 @@ export class Simulation {
         owner: order.user,
         avatarUrl: order.avatarUrl,
         veteranRank: order.veteranRank,
-        x: laneX,
-        y: isA ? this.baseAY + 24 : this.baseBY - 24,
+        x: laneX, y: tankY, prevX: laneX, prevY: tankY,
         hp: Math.round(360 * vetMultHp),
         maxHp: Math.round(360 * vetMultHp),
         speed: 0.68,
@@ -538,15 +568,14 @@ export class Simulation {
       });
       this.synth.playSFX('deploy_tank');
     } else if (order.kind === 'JET') {
-      const jetX = this.getBridgeX(lane);
+      const jetX = this.getBridgeX(lane); const jetY=isA?this.baseAY-45:this.baseBY+45;
       this.jets.push({
         team: order.team,
         lane,
         owner: order.user,
         avatarUrl: order.avatarUrl,
         veteranRank: order.veteranRank,
-        x: jetX,
-        y: isA ? this.baseAY - 45 : this.baseBY + 45,
+        x: jetX, y: jetY, prevX: jetX, prevY: jetY,
         speed: 5.6,
         angle: isA ? Math.PI / 2 : -Math.PI / 2,
         bombsLeft: 3,
@@ -927,13 +956,14 @@ export class Simulation {
     const bRight = this.getBridgeX(1);
 
     for (let i = this.units.length - 1; i >= 0; i--) {
-      const u = this.units[i];
-      if (u.hp <= 0) {
+      const u = this.units[i]; const previousX=u.x, previousY=u.y;
+      if (u.hp <= 0) { this.unitGrid.remove(u,previousX,previousY);
         this.spawnExplosion(u.x, u.y, u.team === 'A' ? state.teamA.color : state.teamB.color, u.type === 'tank' ? 'medium' : 'small');
         if (u.type === 'tank') { this.synth.playSFX('tank_explode'); state.shake = Math.max(state.shake, 3.2); }
         this.units.splice(i, 1);
         continue;
       }
+      u.prevX=previousX; u.prevY=previousY;
       if (u.muzzleFlash > 0) u.muzzleFlash = Math.max(0, u.muzzleFlash - ts);
       if (u.hackedFlash > 0) u.hackedFlash = Math.max(0, u.hackedFlash - ts);
       if (u.type === 'tank' && u.recoil > 0.05) u.recoil *= 0.82;
@@ -968,20 +998,19 @@ export class Simulation {
         if (o.team !== u.team) {
           if (d2 < minD2) { minD2 = d2; nearest = o; }
         } else {
-          const minSep = u.radius + o.radius + 3;
-          if (d2 > 0.01 && d2 < minSep * minSep) {
-            const inv = 0.35 / Math.sqrt(d2);
-            sepX += dx * inv; sepY += dy * inv;
-          }
+          const minSep=u.radius+o.radius+3;
+          if(d2<minSep*minSep){const oi=this.units.indexOf(o),lo=Math.min(i,oi),hi=Math.max(i,oi),a=(lo*0.61803398875+hi*1.41421356237)*Math.PI*2;
+            const force=calculateSoftRepulsion(dx,dy,minSep,a),sign=i<oi?1:-1;sepX+=force.x*sign;sepY+=force.y*sign;}
         }
       }
 
+      const limited=limitSeparationVector(sepX,sepY,u.type==='tank'?0.65:0.8); sepX=limited.x; sepY=limited.y;
       const tx = nearest ? nearest.x : structX;
       const ty = nearest ? nearest.y : structY;
       const targetD2 = nearest ? minD2 : distStructSq;
 
       const needsCross = (u.y < this.midY - 12 && ty > this.midY + 12) || (u.y > this.midY + 12 && ty < this.midY - 12);
-      const bridgeX = Math.abs(u.x - bLeft) <= Math.abs(u.x - bRight) ? bLeft : bRight;
+      const bridgeX = u.lane===0?bLeft:bRight;
       let moveX = tx, moveY = ty;
       if (needsCross && Math.abs(u.x - bridgeX) > 10) {
         moveX = bridgeX;
@@ -1002,10 +1031,10 @@ export class Simulation {
         u.angle = moveAng;
         const prevX = u.x;
         const prevY = u.y;
-        const nx = u.x + (Math.cos(moveAng) * u.speed + sepX) * speedMult;
-        const ny = u.y + (Math.sin(moveAng) * u.speed + sepY) * speedMult;
-        const inRiver = Math.abs(ny - this.midY) < 14;
-        const onBridge = Math.abs(nx - bLeft) <= 13 || Math.abs(nx - bRight) <= 13;
+        const bias=needsCross&&Math.abs(u.x-bridgeX)>7?Math.max(-0.65,Math.min(0.65,(bridgeX-u.x)*0.08)):0;
+        const steer=composeSteeringVector(Math.cos(moveAng),Math.sin(moveAng),u.speed,sepX,sepY,bias);
+        const nx=u.x+steer.x*speedMult, ny=u.y+steer.y*speedMult;
+        const inRiver=Math.abs(ny-this.midY)<14, onBridge=Math.abs(nx-bridgeX)<=13;
 
         u.x = nx;
         if (!inRiver || onBridge) u.y = ny;
@@ -1019,7 +1048,7 @@ export class Simulation {
           if (u.travel % 18 < 1.2) this.emitTreadDust(u.x, u.y);
         }
       } else {
-        u.x += sepX * 0.3 * ts;
+        u.x += sepX*0.15*ts; u.y += sepY*0.15*ts;
         if (u.type === 'soldier') u.angle = aimAng;
         if (u.cooldown <= 0 && state.roundActive) {
           u.cooldown = u.fireRate; u.muzzleFlash = 4;
@@ -1043,37 +1072,21 @@ export class Simulation {
       }
       if (u.cooldown > 0) u.cooldown -= ts;
       u.x = Math.max(this.safeLeft + 10, Math.min(this.safeRight - 10, u.x));
+      this.unitGrid.move(u,previousX,previousY);
     }
 
     // Reindexar tras mover unidades para consultas exactas de bombas, meteoros y proyectiles
     this.rebuildUnitGrid();
 
     for (let i = this.jets.length - 1; i >= 0; i--) {
-      const j = this.jets[i];
+      const j = this.jets[i]; j.prevX=j.x; j.prevY=j.y;
       const enemyTeam: TeamId = j.team === 'A' ? 'B' : 'A';
       const eBase = enemyTeam === 'A' ? state.teamA : state.teamB;
       const eBaseY = enemyTeam === 'A' ? this.baseAY : this.baseBY;
 
-      // Buscar objetivo prioritario mientras tenga bombas: torre lateral viva más cercana -> base enemiga
-      let targetX = this.safeCenterX;
-      let targetY = eBaseY;
-      let bestDistSq = Infinity;
-
-      for (const lane of [0, 1] as const) {
-        if (eBase.sideDefenses[lane].hp > 0) {
-          const tp = this.getSideTowerPos(enemyTeam, lane);
-          const d2 = distSq(j.x, j.y, tp.x, tp.y);
-          if (d2 < bestDistSq) {
-            bestDistSq = d2;
-            targetX = tp.x;
-            targetY = tp.y;
-          }
-        }
-      }
-
-      if (bestDistSq === Infinity) {
-        bestDistSq = distSq(j.x, j.y, targetX, targetY);
-      }
+      let targetX=this.safeCenterX,targetY=eBaseY;
+      if(eBase.sideDefenses[j.lane].hp>0){const target=this.getSideTowerPos(enemyTeam,j.lane);targetX=target.x;targetY=target.y;}
+      const bestDistSq=distSq(j.x,j.y,targetX,targetY);
 
       if (j.bombsLeft > 0) {
         const desiredAngle = Math.atan2(targetY - j.y, targetX - j.x);
@@ -1225,7 +1238,8 @@ export class Simulation {
     for (let i = this.confetti.length - 1; i >= 0; i--) { const c = this.confetti[i]; c.x += c.vx * ts; c.y += c.vy * ts; c.vy += 0.22 * ts; c.rot += c.vRot * ts; if ((c.alpha -= 0.006 * ts) <= 0 || c.y > this.H) { this.confetti.splice(i, 1); this.confettiPool.release(c); } }
   }
 
-  render(): void {
+  render(interpolationAlpha=1): void {
+    const alpha=Number.isFinite(interpolationAlpha)?Math.max(0,Math.min(1,interpolationAlpha)):1;
     resetAvatarFrameRegistry();
     const biome = getActiveBiome();
     const ctx = this.ctx;
@@ -1277,8 +1291,9 @@ export class Simulation {
     }
 
     for (const u of this.units) {
+      const drawX=interpolatePosition(u.prevX,u.x,alpha),drawY=interpolatePosition(u.prevY,u.y,alpha);
       const col = u.hackedFlash > 0 && this.frame % 6 < 3 ? '#E879F9' : u.team === 'A' ? state.teamA.color : state.teamB.color;
-      ctx.save(); ctx.translate(u.x, u.y);
+      ctx.save(); ctx.translate(drawX, drawY);
       ctx.fillStyle = 'rgba(2,6,23,0.32)';
       ctx.beginPath(); ctx.ellipse(1.5, 4.5, u.type === 'tank' ? 13 : 5, u.type === 'tank' ? 6 : 3.2, 0, 0, Math.PI * 2); ctx.fill();
       if (u.type === 'soldier') {
@@ -1458,8 +1473,8 @@ export class Simulation {
       }
       ctx.restore();
       const cosmetic = u.owner ? getCosmeticFrameFromBadges(state.playerRecords[u.owner]?.badges) : undefined;
-      if (u.type === 'tank' && u.owner) drawUnitAvatar(ctx, u.x, u.y - 27, 9, u.avatarUrl, u.owner, col, u.veteranRank, cosmetic);
-      else if (u.type === 'soldier' && u.isLeader && u.owner) drawUnitAvatar(ctx, u.x, u.y - 16, 7, u.avatarUrl, u.owner, col, u.veteranRank, cosmetic, false);
+      if (u.type === 'tank' && u.owner) drawUnitAvatar(ctx, drawX, drawY - 27, 9, u.avatarUrl, u.owner, col, u.veteranRank, cosmetic);
+      else if (u.type === 'soldier' && u.isLeader && u.owner) drawUnitAvatar(ctx, drawX, drawY - 16, 7, u.avatarUrl, u.owner, col, u.veteranRank, cosmetic, false);
     }
 
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -1526,6 +1541,7 @@ export class Simulation {
     for (const sm of this.smokePlumes) { ctx.fillStyle = `rgba(15,23,42,${Math.max(0, sm.alpha)})`; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2); ctx.fill(); }
 
     for (const j of this.jets) {
+      const drawX=interpolatePosition(j.prevX,j.x,alpha),drawY=interpolatePosition(j.prevY,j.y,alpha);
       const col = j.team === 'A' ? state.teamA.color : state.teamB.color;
       // Estelas de condensación de los Jets
       const drawTrail = (pts: Point[]) => {
@@ -1546,13 +1562,13 @@ export class Simulation {
       drawTrail(j.contrailL);
       drawTrail(j.contrailR);
 
-      ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.angle);
+      ctx.save(); ctx.translate(drawX, drawY); ctx.rotate(j.angle);
       ctx.fillStyle = '#1E293B'; ctx.strokeStyle = col; ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -14); ctx.lineTo(-6, 0); ctx.lineTo(-9, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
       if (j.owner) {
         const cosmetic = getCosmeticFrameFromBadges(state.playerRecords[j.owner]?.badges);
-        drawUnitAvatar(ctx, j.x, j.y - 20, 9, j.avatarUrl, j.owner, col, j.veteranRank, cosmetic);
+        drawUnitAvatar(ctx, drawX, drawY - 20, 9, j.avatarUrl, j.owner, col, j.veteranRank, cosmetic);
       }
     }
 

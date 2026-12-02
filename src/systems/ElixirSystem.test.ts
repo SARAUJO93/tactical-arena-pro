@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { bus, DeployOrder } from '../core/EventBus';
-import { ELIXIR_CONFIG, ElixirContextSnapshot, ElixirSystem } from './ElixirSystem';
+import { DeployOrder } from '../core/EventBus';
+import { ELIXIR_CONFIG, ElixirContextSnapshot, ElixirSystem, getGroundUnitSlots } from './ElixirSystem';
 
 function makeCtx(overrides: Partial<ElixirContextSnapshot> = {}): ElixirContextSnapshot {
   return {
@@ -17,16 +17,16 @@ function makeCtx(overrides: Partial<ElixirContextSnapshot> = {}): ElixirContextS
 }
 
 describe('ElixirSystem', () => {
+  it('calcula los espacios por orden', () => { expect(getGroundUnitSlots('INFANTRY')).toBe(3); expect(getGroundUnitSlots('TANK')).toBe(1); });
+
   let tick = 1000;
   let sys: ElixirSystem;
   let deployed: DeployOrder[];
-  let unsub: () => void;
 
   beforeEach(() => {
     tick = 1000;
     deployed = [];
-    sys = new ElixirSystem(() => (tick += 10), () => 0.1);
-    unsub = bus.on('elixir:deploy', (o) => deployed.push(o));
+    sys = new ElixirSystem(() => (tick += 10), () => 0.1, (o) => deployed.push(o));
   });
 
   it('regenera correctamente en normal (x1), frenesí/último minuto (x2) y muerte súbita (x3)', () => {
@@ -40,7 +40,6 @@ describe('ElixirSystem', () => {
     sys.resetRound();
     sys.update(1, makeCtx({ suddenDeathActive: true }));
     expect(sys.getSnapshot('A').elixir).toBeCloseTo(5 + ELIXIR_CONFIG.BASE_REGEN_PER_SEC * 3, 5);
-    unsub();
   });
 
   it('bloquea despliegue de jets al alcanzar MAX_JETS_PER_TEAM', () => {
@@ -52,14 +51,46 @@ describe('ElixirSystem', () => {
     sys.update(0.1, makeCtx({ jetCountByTeam: () => ELIXIR_CONFIG.MAX_JETS_PER_TEAM - 1 }));
     expect(deployed).toHaveLength(1);
     expect(deployed[0].isPaidGift).toBe(true);
-    unsub();
+
+  });
+
+  it('reserva tres espacios para infantería y no supera el límite de 32 unidades', () => {
+    let unitCount = 30;
+    const countDeploy = (order: DeployOrder) => {
+      unitCount += order.kind === 'INFANTRY' ? 3 : order.kind === 'TANK' ? 1 : 0;
+    };
+    sys = new ElixirSystem(
+      () => (tick += 10),
+      () => 0.1,
+      (order) => {
+        deployed.push(order);
+        countDeploy(order);
+      }
+    );
+
+    sys.addElixir('A', 5);
+    sys.enqueueOrder({ team: 'A', kind: 'INFANTRY', priority: 1, user: '@infantry', avatarUrl: '' });
+    sys.enqueueOrder({ team: 'A', kind: 'TANK', priority: 1, user: '@tank', avatarUrl: '' });
+
+    sys.update(0.1, makeCtx({ unitCountByTeam: () => unitCount }));
+    expect(deployed.map((order) => order.kind)).toEqual(['TANK']);
+    expect(unitCount).toBe(31);
+    expect(sys.getSnapshot('A').queueLength).toBe(1);
+
+    // Al liberar tres espacios, el escuadrón completo puede desplegarse.
+    unitCount = 29;
+    sys.update(ELIXIR_CONFIG.DEPLOY_GCD_SEC, makeCtx({ unitCountByTeam: () => unitCount }));
+    expect(deployed.map((order) => order.kind)).toEqual(['TANK', 'INFANTRY']);
+    expect(unitCount).toBe(32);
+    expect(unitCount).toBeLessThanOrEqual(ELIXIR_CONFIG.MAX_UNITS_PER_TEAM);
+
   });
 
   it('descuenta el temporizador EMP en tiempo real independiente de timeScale', () => {
     sys.applyEmpSlow('A', 6);
     sys.update(2, makeCtx({ timeScale: 0.25 }));
     expect(sys.getSnapshot('A').empSlowTimer).toBeCloseTo(4, 5);
-    unsub();
+
   });
 
   it('respeta GCD en despliegues y en el auto-encolado del Director IA', () => {
@@ -76,7 +107,7 @@ describe('ElixirSystem', () => {
     // Al expirar el GCD, la IA auto-encola y despliega
     sys.update(ELIXIR_CONFIG.DEPLOY_GCD_SEC, makeCtx({ aiDirectorEnabled: true }));
     expect(deployed).toHaveLength(2);
-    unsub();
+
   });
 
   it('fusiona 6 infanterías VIP en un Tanque Veterano ★2 y reinicia seqId en resetRound', () => {
@@ -91,7 +122,7 @@ describe('ElixirSystem', () => {
     sys.enqueueOrder({ team: 'A', kind: 'INFANTRY', priority: 1, user: '@fresh', avatarUrl: '' });
     sys.update(0.1, makeCtx());
     expect(deployed.at(-1)?.id).toBe('ord_1');
-    unsub();
+
   });
 
   it('ignora NaN e Infinity en addElixir y applyEmpSlow', () => {
@@ -100,7 +131,7 @@ describe('ElixirSystem', () => {
     sys.applyEmpSlow('A', Number.NaN);
     expect(sys.getSnapshot('A').elixir).toBe(ELIXIR_CONFIG.START_ELIXIR);
     expect(sys.getSnapshot('A').empSlowTimer).toBe(0);
-    unsub();
+
   });
 
   it('AI Director mantiene ritmo simétrico en chat silencioso y prioriza Jets en Muerte Súbita', () => {
@@ -123,7 +154,19 @@ describe('ElixirSystem', () => {
     }));
 
     expect(deployed.find((o) => o.team === 'A')?.kind).toBe('JET');
-    unsub();
+
+  });
+
+  it('el Director IA evita crear infantería cuando no caben sus tres unidades', () => {
+    sys.addElixir('A', 0.6);
+    sys.update(0.1, makeCtx({
+      aiDirectorEnabled: true,
+      idleSeconds: 15,
+      unitCountByTeam: () => 30,
+      jetCountByTeam: () => 0,
+    }));
+    expect(deployed.find((order) => order.team === 'A')?.kind).toBe('TANK');
+
   });
 
   it('AI Director despliega Tanque para frenar oleadas enemigas', () => {
@@ -135,7 +178,7 @@ describe('ElixirSystem', () => {
     }));
 
     expect(deployed.find((o) => o.team === 'A')?.kind).toBe('TANK');
-    unsub();
+
   });
 
   it('AI Director no encola unidades si tanto tierra como aire están en su límite', () => {
@@ -148,6 +191,6 @@ describe('ElixirSystem', () => {
 
     expect(deployed).toHaveLength(0);
     expect(sys.getSnapshot('A').queueLength).toBe(0);
-    unsub();
+
   });
 });

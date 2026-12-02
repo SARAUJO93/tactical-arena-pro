@@ -5,6 +5,28 @@ import { ElixirSystem } from '../systems/ElixirSystem';
 import { renderTelemetry } from '../systems/Telemetry';
 
 const REAL_INTERACTION_GRACE_MS = 12000;
+export const FIXED_SIMULATION_STEP_SEC = 1 / 60;
+const MAX_FRAME_DELTA_SEC = 0.1;
+const MAX_SIMULATION_STEPS_PER_FRAME = 6;
+
+export function consumeFixedStepAccumulator(
+  accumulator: number,
+  deltaSeconds: number
+): { accumulator: number; steps: number; droppedSeconds: number } {
+  const safeAccumulator = Number.isFinite(accumulator) ? Math.max(0, accumulator) : 0;
+  const nonNegativeDelta = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
+  const safeDelta = Math.min(MAX_FRAME_DELTA_SEC, nonNegativeDelta);
+  const total = safeAccumulator + safeDelta;
+  const availableSteps = Math.floor((total + 1e-10) / FIXED_SIMULATION_STEP_SEC);
+  const steps = Math.min(availableSteps, MAX_SIMULATION_STEPS_PER_FRAME);
+  const remainder = Math.max(0, total - availableSteps * FIXED_SIMULATION_STEP_SEC);
+  return {
+    accumulator: remainder,
+    steps,
+    droppedSeconds: (nonNegativeDelta - safeDelta)
+      + Math.max(0, availableSteps - steps) * FIXED_SIMULATION_STEP_SEC,
+  };
+}
 
 export const DEMO_USERS: { user: string; team: TeamId }[] = [
   { user: '@CarlosMX', team: 'A' }, { user: '@Sofia_99', team: 'A' },
@@ -40,6 +62,7 @@ export class ArenaRuntime {
   private lastTime = 0;
   private clockAccumulator = 0;
   private demoAccumulator = 0;
+  private simulationAccumulator = 0;
   private frameId: number | null = null;
   private stopped = false;
   private frameSamples: number[] = [];
@@ -50,6 +73,9 @@ export class ArenaRuntime {
     if (this.frameId !== null) return;
     this.stopped = false;
     this.lastTime = performance.now();
+    this.clockAccumulator = 0;
+    this.demoAccumulator = 0;
+    this.simulationAccumulator = 0;
     this.frameId = requestAnimationFrame((now) => this.loop(now));
   }
 
@@ -149,37 +175,48 @@ export class ArenaRuntime {
 
   private loop(now: number): void {
     if (this.stopped) return;
-    const dtSec = Math.min(0.05, Math.max(0.008, (now - this.lastTime) / 1000));
-    const frameMs = Math.max(0, now - this.lastTime);
+    const rawDeltaSec = Math.max(0, (now - this.lastTime) / 1000);
+    const frameMs = rawDeltaSec * 1000;
     if (Number.isFinite(frameMs) && frameMs > 0) {
       this.frameSamples.push(frameMs);
     }
     this.lastTime = now;
 
-    const clock = consumeAccumulator(this.clockAccumulator, dtSec, 1);
+    // Los relojes de ronda/demo usan tiempo transcurrido real, sin un delta mínimo
+    // artificial que acelere el juego en monitores de 144/165/240 Hz.
+    const safeFrameDeltaSec = Math.min(MAX_FRAME_DELTA_SEC, rawDeltaSec);
+    const clock = consumeAccumulator(this.clockAccumulator, safeFrameDeltaSec, 1);
     this.clockAccumulator = clock.accumulator;
     for (let i = 0; i < clock.elapsedIntervals; i++) this.tickOneSecond();
 
-    const demo = consumeAccumulator(this.demoAccumulator, dtSec, 1.1);
+    const demo = consumeAccumulator(this.demoAccumulator, safeFrameDeltaSec, 1.1);
     this.demoAccumulator = demo.accumulator;
     for (let i = 0; i < demo.elapsedIntervals; i++) this.tickDemoStep();
 
-    if (!state.towerDecayActive) {
-      const idleSeconds = Math.max(0, (Date.now() - state.lastRealInteractionAt) / 1000);
-      this.deps.elixir.update(dtSec, {
-        roundActive: state.roundActive,
-        roundTimeLeft: state.roundTimeLeft,
-        suddenDeathActive: state.suddenDeathActive,
-        frenzyActive: state.frenzyActive,
-        timeScale: state.timeScale,
-        aiDirectorEnabled: state.aiDirectorEnabled,
-        unitCountByTeam: (team) => this.deps.simulation.getUnitCount(team),
-        jetCountByTeam: (team) => this.deps.simulation.getJetCount(team),
-        idleSeconds,
-      });
+    // La física y el elixir se actualizan a 60 pasos fijos por segundo.
+    // En pantallas rápidas se acumulan fracciones; en pantallas lentas se
+    // ejecutan varios pasos para conservar la misma velocidad de simulación.
+    const fixed = consumeFixedStepAccumulator(this.simulationAccumulator, rawDeltaSec);
+    this.simulationAccumulator = fixed.accumulator;
+    for (let step = 0; step < fixed.steps; step++) {
+      if (!state.towerDecayActive) {
+        const idleSeconds = Math.max(0, (Date.now() - state.lastRealInteractionAt) / 1000);
+        this.deps.elixir.update(FIXED_SIMULATION_STEP_SEC, {
+          roundActive: state.roundActive,
+          roundTimeLeft: state.roundTimeLeft,
+          suddenDeathActive: state.suddenDeathActive,
+          frenzyActive: state.frenzyActive,
+          timeScale: state.timeScale,
+          aiDirectorEnabled: state.aiDirectorEnabled,
+          unitCountByTeam: (team) => this.deps.simulation.getUnitCount(team),
+          jetCountByTeam: (team) => this.deps.simulation.getJetCount(team),
+          idleSeconds,
+        });
+      }
+      this.deps.simulation.update(1);
     }
-    this.deps.simulation.update(dtSec * 60);
-    this.deps.simulation.render();
+
+    this.deps.simulation.render(this.simulationAccumulator / FIXED_SIMULATION_STEP_SEC);
     this.frameId = requestAnimationFrame((next) => this.loop(next));
   }
 }

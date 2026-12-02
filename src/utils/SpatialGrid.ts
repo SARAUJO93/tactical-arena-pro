@@ -45,10 +45,29 @@ export class SpatialGrid<T extends SpatialItem> {
   }
 
   insert(item: T): void {
-    const col = this.clampCol(Math.floor(item.x / this.cellSize));
-    const row = this.clampRow(Math.floor(item.y / this.cellSize));
-    this.cells[row * this.cols + col].push(item);
+    this.cells[this.getCellIndex(item.x, item.y)].push(item);
     this.count++;
+  }
+
+  remove(item: T, x = item.x, y = item.y): boolean {
+    const cell = this.cells[this.getCellIndex(x, y)];
+    const index = cell.indexOf(item);
+    if (index === -1) return false;
+    cell.splice(index, 1);
+    this.count = Math.max(0, this.count - 1);
+    return true;
+  }
+
+  move(item: T, previousX: number, previousY: number): void {
+    const previousCell = this.getCellIndex(previousX, previousY);
+    const nextCell = this.getCellIndex(item.x, item.y);
+    if (previousCell === nextCell) return;
+
+    const oldItems = this.cells[previousCell];
+    const index = oldItems.indexOf(item);
+    if (index === -1) return;
+    oldItems.splice(index, 1);
+    this.cells[nextCell].push(item);
   }
 
   query(x: number, y: number, radius: number, out: T[] = []): T[] {
@@ -79,6 +98,12 @@ export class SpatialGrid<T extends SpatialItem> {
 
   get cellCount(): number {
     return this.cells.length;
+  }
+
+  private getCellIndex(x: number, y: number): number {
+    const col = this.clampCol(Math.floor(x / this.cellSize));
+    const row = this.clampRow(Math.floor(y / this.cellSize));
+    return row * this.cols + col;
   }
 
   private clampCol(col: number): number {
