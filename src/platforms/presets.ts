@@ -8,11 +8,11 @@ export const TIKTOK_PRESET: PlatformPreset = {
   accent: '#FB7185',
   safeZones: {
     top: '10.4%',
-    bottom: '14%',
+    bottom: '18%',
     left: '3%',
     right: '13%',
     topLabel: 'CONTROLES SUPERIORES · 10.4%',
-    bottomLabel: 'CHAT Y REGALOS · 14%',
+    bottomLabel: 'CHAT Y REGALOS · 18%',
     rightLabel: 'ICONOS TIKTOK · 13%',
     leftLabel: 'MARGEN · 3%',
   },

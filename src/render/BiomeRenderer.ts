@@ -20,6 +20,10 @@ export class BiomeRenderer {
   private staticCanvas: HTMLCanvasElement | null = null;
   private staticCacheKey = '';
 
+  private getBackdropBleed(W: number, H: number): { x: number; y: number } {
+    return { x: Math.ceil(W * 0.3), y: Math.ceil(H * 0.3) };
+  }
+
   private ensureMotes(W: number, H: number): void {
     if (this.seeded) return;
     this.seeded = true;
@@ -35,6 +39,391 @@ export class BiomeRenderer {
     }
   }
 
+  private drawPanoramaRidge(
+    ctx: CanvasRenderingContext2D,
+    biome: BiomeTheme,
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    bleedY: number,
+    edge: 'top' | 'bottom',
+    color: string,
+    amplitude: number,
+    phase: number
+  ): void {
+    const isTop = edge === 'top';
+    const edgeY = isTop ? top : bottom;
+    const baseY = isTop ? top + bleedY * 1.06 : bottom - bleedY * 1.06;
+    const step = 24;
+
+    ctx.beginPath();
+    ctx.moveTo(left, edgeY);
+    ctx.lineTo(left, baseY);
+    for (let x = left; x < right; x += step) {
+      const progress = (x - left) / step;
+      const smooth = Math.sin(progress * 0.7 + phase);
+      const detail = Math.sin(progress * 1.41 + phase * 1.7);
+      const jagged = Math.sin(progress * 0.46 + phase);
+      const wave = biome.id === 'frost'
+        ? 1 - Math.abs(Math.sin(progress * 0.31 + phase)) * 1.7
+        : biome.id === 'volcano'
+          ? Math.sign(jagged) * Math.pow(Math.abs(jagged), 0.62)
+          : biome.id === 'desert'
+            ? smooth * 0.86 + detail * 0.14
+            : biome.id === 'sky-temple'
+              ? smooth * 0.4 + Math.sin(progress * 0.9 + phase) * 0.6
+              : biome.id === 'abyss'
+                ? Math.sin(progress * 0.82 + phase) * 0.72 + detail * 0.28
+                : biome.id === 'crystal-cavern'
+                  ? Math.sin(progress * 1.7 + phase) * 0.46 + Math.sin(progress * 3.1 + phase) * 0.54
+                  : biome.id === 'neon-city'
+                    ? Math.round(smooth * 3) / 3
+                    : biome.id === 'haunted-marsh'
+                      ? smooth * 0.38 + Math.sin(progress * 1.8 + phase) * 0.62
+                      : biome.id === 'stormfront'
+                        ? jagged * 0.72 + Math.sin(progress * 1.9 + phase) * 0.28
+                        : smooth * 0.62 + detail * 0.38;
+      ctx.lineTo(Math.min(x + step, right), baseY + wave * amplitude * (isTop ? 1 : -1));
+    }
+    ctx.lineTo(right, edgeY);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  private drawBiomeLandmark(
+    ctx: CanvasRenderingContext2D,
+    biome: BiomeTheme,
+    x: number,
+    y: number,
+    size: number,
+    variation: number
+  ): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+
+    const polygon = (points: Array<[number, number]>, color: string) => {
+      ctx.beginPath();
+      points.forEach(([px, py], index) => {
+        if (index === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = hexToRgba(biome.tower.trim, 0.28);
+      ctx.lineWidth = 0.03;
+      ctx.stroke();
+    };
+
+    if (size >= 28) {
+      const halo = ctx.createRadialGradient(0, 0.05, 0.05, 0, 0.05, 1.55);
+      halo.addColorStop(0, hexToRgba(biome.accent, 0.2));
+      halo.addColorStop(1, hexToRgba(biome.accent, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.05, 1.55, 1.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.82, 1.05, 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (biome.id === 'grove') {
+      ctx.fillStyle = biome.tower.stroke;
+      ctx.fillRect(-0.12, -0.1, 0.24, 0.9);
+      polygon([[-0.88, 0.2], [0, -1], [0.88, 0.2]], '#14532d');
+      polygon([[-0.68, -0.04], [0, -0.9], [0.68, -0.04]], '#238344');
+      polygon([[-0.42, -0.28], [0, -0.76], [0.42, -0.28]], '#4b9b52');
+      if (variation % 2 === 1) {
+        ctx.fillStyle = '#14532d';
+        ctx.beginPath();
+        ctx.arc(0.58, 0.18, 0.34, 0, Math.PI * 2);
+        ctx.arc(0.86, 0.28, 0.26, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#b7ef96';
+      ctx.beginPath();
+      ctx.arc(-0.18, -0.54, 0.09, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (biome.id === 'frost') {
+      polygon([[-1, 0.72], [-0.32, -0.58], [0.02, -0.2], [0.48, -1], [1, 0.72]], biome.tower.stroke);
+      polygon([[-0.32, -0.58], [-0.08, -0.25], [-0.3, -0.31], [-0.42, -0.04]], biome.tower.trim);
+      polygon([[0.48, -1], [0.72, -0.52], [0.48, -0.63], [0.32, -0.3]], '#eaf8ff');
+      polygon([[0.12, -0.26], [0.3, -0.52], [0.26, -0.24], [0.42, -0.12]], '#a6d9eb');
+    } else if (biome.id === 'stormfront') {
+      ctx.fillStyle = 'rgba(25,35,55,0.82)';
+      ctx.beginPath();
+      ctx.arc(-0.28, -0.2, 0.48, Math.PI, 0);
+      ctx.arc(0.2, -0.25, 0.62, Math.PI, 0);
+      ctx.arc(0.6, -0.1, 0.38, Math.PI, 0);
+      ctx.fill();
+      polygon([[-1, 0.72], [-0.45, 0.22], [-0.08, 0.42], [0.36, 0.06], [1, 0.72]], biome.tower.stroke);
+      polygon([[0.2, -0.02], [-0.06, 0.36], [0.13, 0.34], [-0.04, 0.76], [0.44, 0.17], [0.2, 0.2]], '#e0e7ff');
+    } else if (biome.id === 'volcano') {
+      polygon([[-1, 0.72], [-0.68, 0.1], [-0.28, -0.08], [-0.12, -0.62], [0.08, -0.34], [0.35, -1], [0.55, -0.28], [1, 0.72]], '#34232d');
+      polygon([[-0.68, 0.1], [-0.28, -0.08], [-0.12, -0.62], [0.08, -0.34], [-0.14, 0.42]], '#493039');
+      ctx.strokeStyle = '#ff873d';
+      ctx.lineWidth = 0.09;
+      ctx.beginPath();
+      ctx.moveTo(-0.1, -0.56);
+      ctx.lineTo(-0.24, -0.12);
+      ctx.lineTo(0.06, 0.15);
+      ctx.lineTo(-0.1, 0.46);
+      ctx.moveTo(0.36, -0.9);
+      ctx.lineTo(0.26, -0.45);
+      ctx.lineTo(0.52, -0.14);
+      ctx.stroke();
+      ctx.fillStyle = '#ffc66d';
+      ctx.beginPath();
+      ctx.ellipse(0.1, -0.3, 0.24, 0.08, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (biome.id === 'desert') {
+      ctx.fillStyle = '#b58248';
+      ctx.beginPath();
+      ctx.moveTo(-1, 0.72);
+      ctx.lineTo(-0.72, 0.18);
+      ctx.quadraticCurveTo(-0.15, -0.12, 0.36, 0.22);
+      ctx.quadraticCurveTo(0.78, 0.5, 1, 0.3);
+      ctx.lineTo(1, 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#f6d28d';
+      ctx.lineWidth = 0.1;
+      ctx.beginPath();
+      ctx.moveTo(-0.72, 0.18);
+      ctx.quadraticCurveTo(-0.15, -0.12, 0.36, 0.22);
+      ctx.stroke();
+      ctx.fillStyle = '#80603f';
+      if (variation % 2 === 0) {
+        polygon([[-0.53, 0.38], [0, -0.52], [0.54, 0.38]], '#c99958');
+        polygon([[0, -0.52], [0, 0.38], [0.54, 0.38]], '#80603f');
+        polygon([[-0.1, 0.38], [0, 0.16], [0.11, 0.38]], '#523e31');
+      } else {
+        drawRoundRect(ctx, -0.1, -0.35, 0.2, 0.7, 0.06);
+        ctx.fill();
+        ctx.fillStyle = '#d4a765';
+        ctx.fillRect(-0.23, -0.4, 0.46, 0.12);
+      }
+    } else if (biome.id === 'sky-temple') {
+      polygon([[-1, 0.3], [-0.58, 0.42], [-0.25, 0.62], [0.55, 0.58], [1, 0.26], [0.66, 0.86], [-0.55, 0.86]], '#655d82');
+      ctx.fillStyle = biome.tower.wall;
+      ctx.fillRect(-0.48, -0.22, 0.96, 0.54);
+      polygon([[-0.62, -0.22], [0, -0.68], [0.62, -0.22]], biome.tower.roof);
+      ctx.fillStyle = biome.tower.trim;
+      ctx.fillRect(-0.35, -0.15, 0.1, 0.46);
+      ctx.fillRect(-0.05, -0.15, 0.1, 0.46);
+      ctx.fillRect(0.25, -0.15, 0.1, 0.46);
+      ctx.fillStyle = biome.tower.gem;
+      ctx.beginPath();
+      ctx.arc(0, -0.35, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (biome.id === 'abyss') {
+      ctx.strokeStyle = '#17465b';
+      ctx.lineWidth = 0.22;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0.8);
+      ctx.lineTo(0.05, -0.45);
+      ctx.moveTo(0.02, 0.18);
+      ctx.lineTo(-0.5, -0.18);
+      ctx.moveTo(0.02, 0.02);
+      ctx.lineTo(0.48, -0.36);
+      ctx.moveTo(-0.25, 0.03);
+      ctx.lineTo(-0.42, -0.36);
+      ctx.stroke();
+      ctx.strokeStyle = variation % 2 === 0 ? '#fb7185' : '#2dd4bf';
+      ctx.lineWidth = 0.12;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.72);
+      ctx.lineTo(0.05, -0.45);
+      ctx.lineTo(0.38, -0.72);
+      ctx.moveTo(0.03, -0.02);
+      ctx.lineTo(-0.43, -0.34);
+      ctx.stroke();
+      ctx.fillStyle = '#a5f3fc';
+      ctx.beginPath();
+      ctx.arc(-0.62, -0.65, 0.08, 0, Math.PI * 2);
+      ctx.arc(0.62, -0.2, 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      if (variation % 2 === 0) {
+        polygon([[-0.8, 0.55], [-0.48, 0.26], [0.52, 0.26], [0.84, 0.55], [0.58, 0.68], [-0.52, 0.68]], '#314c5b');
+        ctx.strokeStyle = '#80d8d1';
+        ctx.lineWidth = 0.045;
+        ctx.beginPath();
+        ctx.moveTo(-0.36, 0.29);
+        ctx.lineTo(-0.36, -0.06);
+        ctx.lineTo(0.24, 0.22);
+        ctx.stroke();
+      }
+    } else if (biome.id === 'crystal-cavern') {
+      polygon([[-0.92, 0.72], [-0.68, -0.22], [-0.38, 0.04], [-0.1, -0.95], [0.24, -0.14], [0.52, -0.64], [0.96, 0.72]], '#634681');
+      polygon([[-0.1, -0.95], [0.04, -0.08], [-0.38, 0.04]], '#f5d0fe');
+      polygon([[0.52, -0.64], [0.65, 0.14], [0.24, -0.14]], '#c084fc');
+      polygon([[-0.68, -0.22], [-0.58, 0.34], [-0.38, 0.04]], '#e9a8ff');
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 0.035;
+      ctx.beginPath();
+      ctx.moveTo(-0.1, -0.84);
+      ctx.lineTo(-0.02, -0.16);
+      ctx.moveTo(0.52, -0.55);
+      ctx.lineTo(0.58, 0.04);
+      ctx.stroke();
+    } else if (biome.id === 'neon-city') {
+      const heights = [0.62 + (variation % 3) * 0.08, 0.98, 0.72, 0.84];
+      heights.forEach((height, index) => {
+        const x = -0.94 + index * 0.48;
+        const width = index === 1 ? 0.4 : 0.34;
+        ctx.fillStyle = index % 2 === 0 ? '#222849' : '#30345e';
+        drawRoundRect(ctx, x, 0.72 - height, width, height, 0.035);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(196,181,253,0.38)';
+        ctx.lineWidth = 0.025;
+        ctx.strokeRect(x, 0.72 - height, width, height);
+        ctx.fillStyle = index % 2 === 0 ? '#22d3ee' : '#e879f9';
+        for (let wy = 0.78 - height; wy < 0.58; wy += 0.18) {
+          ctx.fillRect(x + 0.08, wy, 0.055, 0.07);
+          ctx.fillRect(x + width - 0.14, wy, 0.055, 0.07);
+        }
+      });
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(-0.04, -0.42, 0.08, 0.18);
+    } else if (biome.id === 'haunted-marsh') {
+      ctx.fillStyle = 'rgba(42,59,43,0.8)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0.72, 1.05, 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#78865a';
+      ctx.lineWidth = 0.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0.72);
+      ctx.lineTo(0.02, -0.5);
+      ctx.lineTo(-0.5, -0.9);
+      ctx.moveTo(0.02, -0.08);
+      ctx.lineTo(0.58, -0.62);
+      ctx.moveTo(0, 0.22);
+      ctx.lineTo(-0.68, -0.22);
+      ctx.stroke();
+      ctx.fillStyle = '#d9f99d';
+      ctx.beginPath();
+      ctx.arc(0.58, -0.62, 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      polygon([[-1, 0.68], [-0.76, 0.22], [-0.4, 0.44], [-0.12, -0.12], [0.12, 0.14], [0.46, -0.42], [0.7, 0.2], [1, 0.68]], biome.tower.stroke);
+      polygon([[-0.12, 0.48], [0.18, -0.02], [0.44, 0.48]], biome.ground[0]);
+      ctx.strokeStyle = biome.tower.trim;
+      ctx.lineWidth = 0.055;
+      ctx.beginPath();
+      ctx.moveTo(-0.78, 0.3);
+      ctx.lineTo(-0.52, 0.1);
+      ctx.lineTo(-0.28, 0.28);
+      ctx.moveTo(0.52, 0.12);
+      ctx.lineTo(0.74, -0.12);
+      ctx.stroke();
+      ctx.fillStyle = biome.tower.gem;
+      ctx.beginPath();
+      ctx.arc(0.05, -0.18, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  private drawBiomeSidePanel(
+    ctx: CanvasRenderingContext2D,
+    biome: BiomeTheme,
+    x: number,
+    width: number,
+    top: number,
+    bottom: number,
+    size: number,
+    variation: number
+  ): void {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, top, width, bottom - top);
+    ctx.clip();
+
+    const panel = ctx.createLinearGradient(x, top, x + width, bottom);
+    panel.addColorStop(0, hexToRgba(biome.ground[0], 0.26));
+    panel.addColorStop(0.52, hexToRgba(biome.tower.stroke, 0.22));
+    panel.addColorStop(1, hexToRgba(biome.ground[2], 0.3));
+    ctx.fillStyle = panel;
+    ctx.fillRect(x, top, width, bottom - top);
+
+    ctx.fillStyle = hexToRgba(biome.ground[1], 0.2);
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x + width * 0.28, top);
+    for (let step = 0; step <= 8; step++) {
+      const progress = step / 8;
+      const edgeX = x + width * (0.28 + Math.sin(progress * Math.PI * 2 + variation) * 0.1);
+      ctx.lineTo(edgeX, top + (bottom - top) * progress);
+    }
+    ctx.lineTo(x, bottom);
+    ctx.closePath();
+    ctx.fill();
+
+    this.drawBiomeLandmark(ctx, biome, x + width * 0.5, top + (bottom - top) * 0.3, size, variation);
+    this.drawBiomeLandmark(ctx, biome, x + width * 0.5, top + (bottom - top) * 0.72, size * 0.88, variation + 1);
+    ctx.restore();
+  }
+
+  private drawBiomeSurroundings(
+    ctx: CanvasRenderingContext2D,
+    biome: BiomeTheme,
+    W: number,
+    H: number,
+    bleedX: number,
+    bleedY: number,
+    safeLeft: number,
+    safeRight: number,
+    arenaTop: number,
+    arenaBot: number
+  ): void {
+    const left = -bleedX;
+    const right = W + bleedX;
+    const top = -bleedY;
+    const bottom = H + bleedY;
+    const ridgeColor = hexToRgba(biome.tower.stroke, 0.3);
+    const groundColor = hexToRgba(biome.ground[0], 0.23);
+
+    this.drawPanoramaRidge(ctx, biome, left, right, top, bottom, bleedY, 'top', groundColor, bleedY * 0.34, 0.7);
+    this.drawPanoramaRidge(ctx, biome, left, right, top, bottom, bleedY, 'bottom', groundColor, bleedY * 0.32, 1.8);
+    this.drawPanoramaRidge(ctx, biome, left, right, top, bottom, bleedY, 'top', ridgeColor, bleedY * 0.16, 2.4);
+    this.drawPanoramaRidge(ctx, biome, left, right, top, bottom, bleedY, 'bottom', ridgeColor, bleedY * 0.14, 3.2);
+
+    const arenaX = safeLeft - 12;
+    const arenaRight = safeRight + 12;
+    const leftPanelWidth = arenaX - left;
+    const rightPanelWidth = right - arenaRight;
+    this.drawBiomeSidePanel(
+      ctx,
+      biome,
+      left,
+      leftPanelWidth,
+      arenaTop,
+      arenaBot,
+      Math.min(leftPanelWidth * 0.43, H * 0.085),
+      2
+    );
+    this.drawBiomeSidePanel(
+      ctx,
+      biome,
+      arenaRight,
+      rightPanelWidth,
+      arenaTop,
+      arenaBot,
+      Math.min(rightPanelWidth * 0.43, H * 0.085),
+      5
+    );
+  }
+
   private ensureStaticLayer(
     biome: BiomeTheme,
     W: number,
@@ -48,6 +437,7 @@ export class BiomeRenderer {
   ): HTMLCanvasElement | null {
     if (typeof document === 'undefined') return null;
 
+    const { x: bleedX, y: bleedY } = this.getBackdropBleed(W, H);
     const key = [
       biome.id,
       biome.accent,
@@ -66,6 +456,8 @@ export class BiomeRenderer {
       Math.round(baseBY),
       Math.round(bridgeLeftX),
       Math.round(bridgeRightX),
+      bleedX,
+      bleedY,
     ].join('|');
 
     if (this.staticCanvas && this.staticCacheKey === key) {
@@ -74,28 +466,29 @@ export class BiomeRenderer {
 
     const scale = 2;
     const canvas = this.staticCanvas ?? document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(W * scale));
-    canvas.height = Math.max(1, Math.round(H * scale));
+    canvas.width = Math.max(1, Math.round((W + bleedX * 2) * scale));
+    canvas.height = Math.max(1, Math.round((H + bleedY * 2) * scale));
 
     const off = canvas.getContext('2d');
     if (!off) return null;
 
     off.setTransform(scale, 0, 0, scale, 0, 0);
-    off.clearRect(0, 0, W, H);
+    off.translate(bleedX, bleedY);
+    off.clearRect(-bleedX, -bleedY, W + bleedX * 2, H + bleedY * 2);
 
     // 1. Base atmosférica exterior
-    const outerBg = off.createLinearGradient(0, 0, 0, H);
+    const outerBg = off.createLinearGradient(0, -bleedY, 0, H + bleedY);
     outerBg.addColorStop(0, biome.sky[0]);
     outerBg.addColorStop(0.5, biome.sky[1]);
     outerBg.addColorStop(1, biome.sky[2]);
     off.fillStyle = outerBg;
-    off.fillRect(0, 0, W, H);
+    off.fillRect(-bleedX, -bleedY, W + bleedX * 2, H + bleedY * 2);
 
-    const ambientGlow = off.createRadialGradient(W / 2, H * 0.48, 0, W / 2, H * 0.48, Math.max(W, H) * 0.72);
+    const ambientGlow = off.createRadialGradient(W / 2, H * 0.48, 0, W / 2, H * 0.48, Math.max(W, H) * 0.9);
     ambientGlow.addColorStop(0, hexToRgba(biome.accent, 0.1));
     ambientGlow.addColorStop(1, hexToRgba(biome.accent, 0));
     off.fillStyle = ambientGlow;
-    off.fillRect(0, 0, W, H);
+    off.fillRect(-bleedX, -bleedY, W + bleedX * 2, H + bleedY * 2);
 
     // 2. Arena principal con cuadrícula tipo tablero Clash Royale
     const padX = 12;
@@ -104,6 +497,19 @@ export class BiomeRenderer {
     const arenaTop = Math.max(0, baseAY - 58);
     const arenaBot = Math.min(H, baseBY + 58);
     const arenaH = arenaBot - arenaTop;
+
+    this.drawBiomeSurroundings(
+      off,
+      biome,
+      W,
+      H,
+      bleedX,
+      bleedY,
+      safeLeft,
+      safeRight,
+      arenaTop,
+      arenaBot
+    );
 
     // Marco de piedra elevado con luz en el borde superior
     off.save();
@@ -250,7 +656,14 @@ export class BiomeRenderer {
     );
 
     if (staticLayer) {
-      ctx.drawImage(staticLayer, 0, 0, W, H);
+      const { x: bleedX, y: bleedY } = this.getBackdropBleed(W, H);
+      ctx.drawImage(
+        staticLayer,
+        -bleedX,
+        -bleedY,
+        W + bleedX * 2,
+        H + bleedY * 2
+      );
     }
 
     const padX = 12;

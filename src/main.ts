@@ -17,6 +17,7 @@ import { registerChatAlignment, resolveUserTeam } from './systems/GiftMapper';
 import { recordTelemetryGift, renderTelemetry } from './systems/Telemetry';
 import { escapeHtml } from './utils/helpers';
 import { SettingsPanel } from './ui/SettingsPanel';
+import { formatTeamHudName } from './ui/TeamHudLabel';
 import { initInputShortcuts } from './ui/InputShortcuts';
 import { BiomeTheme, getActiveBiome, setActiveBiome } from './config/biomes';
 import { renderTeamFlagHtml } from './ui/FlagRenderer';
@@ -1395,10 +1396,16 @@ function applyTeamUI(): void {
   $('scoreFlagB').innerHTML = renderTeamFlagHtml(state.teamB.key, state.teamB.flag, 'inline');
   $('winsA').textContent = String(state.teamA.wins); $('winsB').textContent = String(state.teamB.wins);
   $('flagA').innerHTML = renderTeamFlagHtml(state.teamA.key, state.teamA.flag, 'inline');
-  $('nameA').textContent = state.teamA.name; $('keyBadgeA').textContent = state.teamA.key;
+  $('nameA').textContent = formatTeamHudName(state.teamA.name);
+  $('nameA').title = state.teamA.name;
+  $('nameA').setAttribute('aria-label', state.teamA.name);
+  $('keyBadgeA').textContent = state.teamA.key;
   $('hpBarA').style.background = state.teamA.color; $('hpPctA').style.color = state.teamA.color;
   $('flagB').innerHTML = renderTeamFlagHtml(state.teamB.key, state.teamB.flag, 'inline');
-  $('nameB').textContent = state.teamB.name; $('keyBadgeB').textContent = state.teamB.key;
+  $('nameB').textContent = formatTeamHudName(state.teamB.name);
+  $('nameB').title = state.teamB.name;
+  $('nameB').setAttribute('aria-label', state.teamB.name);
+  $('keyBadgeB').textContent = state.teamB.key;
   $('hpBarB').style.background = state.teamB.color; $('hpPctB').style.color = state.teamB.color;
 
   const isWorldCup = state.worldCup.status === 'in_progress';
