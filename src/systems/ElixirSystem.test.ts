@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { bus, DeployOrder } from '../core/EventBus';
+import { DeployOrder } from '../core/EventBus';
 import { ELIXIR_CONFIG, ElixirContextSnapshot, ElixirSystem, getGroundUnitSlots } from './ElixirSystem';
 
 function makeCtx(overrides: Partial<ElixirContextSnapshot> = {}): ElixirContextSnapshot {
@@ -22,13 +22,11 @@ describe('ElixirSystem', () => {
   let tick = 1000;
   let sys: ElixirSystem;
   let deployed: DeployOrder[];
-  let unsub: () => void;
 
   beforeEach(() => {
     tick = 1000;
     deployed = [];
-    sys = new ElixirSystem(() => (tick += 10), () => 0.1);
-    unsub = bus.on('elixir:deploy', (o) => deployed.push(o));
+    sys = new ElixirSystem(() => (tick += 10), () => 0.1, (o) => deployed.push(o));
   });
 
   it('regenera correctamente en normal (x1), frenesí/último minuto (x2) y muerte súbita (x3)', () => {
@@ -42,7 +40,6 @@ describe('ElixirSystem', () => {
     sys.resetRound();
     sys.update(1, makeCtx({ suddenDeathActive: true }));
     expect(sys.getSnapshot('A').elixir).toBeCloseTo(5 + ELIXIR_CONFIG.BASE_REGEN_PER_SEC * 3, 5);
-    unsub();
   });
 
   it('bloquea despliegue de jets al alcanzar MAX_JETS_PER_TEAM', () => {
@@ -62,7 +59,14 @@ describe('ElixirSystem', () => {
     const countDeploy = (order: DeployOrder) => {
       unitCount += order.kind === 'INFANTRY' ? 3 : order.kind === 'TANK' ? 1 : 0;
     };
-    const countUnsub = bus.on('elixir:deploy', countDeploy);
+    sys = new ElixirSystem(
+      () => (tick += 10),
+      () => 0.1,
+      (order) => {
+        deployed.push(order);
+        countDeploy(order);
+      }
+    );
 
     sys.addElixir('A', 5);
     sys.enqueueOrder({ team: 'A', kind: 'INFANTRY', priority: 1, user: '@infantry', avatarUrl: '' });
@@ -79,7 +83,6 @@ describe('ElixirSystem', () => {
     expect(deployed.map((order) => order.kind)).toEqual(['TANK', 'INFANTRY']);
     expect(unitCount).toBe(32);
     expect(unitCount).toBeLessThanOrEqual(ELIXIR_CONFIG.MAX_UNITS_PER_TEAM);
-    countUnsub();
     unsub();
   });
 

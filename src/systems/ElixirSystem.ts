@@ -1,6 +1,6 @@
 import { bus, DeployOrder, OrderPriority, TeamId, UnitOrderKind } from '../core/EventBus';
 
-export function getGroundUnitSlots(kind: UnitOrderKind): number { return kind === 'INFANTRY' ? 3 : 1; }
+export function getGroundUnitSlots(kind: Exclude<UnitOrderKind, 'JET'>): number { return kind === 'INFANTRY' ? 3 : 1; }
 
 export const ELIXIR_CONFIG = {
   MAX_ELIXIR: 10,
@@ -50,7 +50,8 @@ export class ElixirSystem {
 
   constructor(
     private readonly now: () => number = () => performance.now(),
-    private readonly rng: () => number = Math.random
+    private readonly rng: () => number = Math.random,
+    private readonly emitDeploy: (order: DeployOrder) => void = (order) => bus.emit('elixir:deploy', order)
   ) {}
 
   private createPool(): TeamElixirPool {
@@ -277,7 +278,7 @@ export class ElixirSystem {
         pool.elixir -= next.cost;
         pool.deployCooldown = ELIXIR_CONFIG.DEPLOY_GCD_SEC;
         pool.queue.splice(deployIndex, 1);
-        bus.emit('elixir:deploy', next);
+        this.emitDeploy(next);
       }
 
       this.emitHud(team, regenRate);
