@@ -24,6 +24,26 @@ describe('SpatialGrid', () => {
     expect(nearby).not.toContain(far);
   });
 
+  it('mueve entidades entre celdas sin duplicarlas y permite retirarlas', () => {
+    const grid = new SpatialGrid<TestEntity>(64, 390, 693);
+    const entity: TestEntity = { id: 'moving', x: 20, y: 20 };
+    grid.insert(entity);
+
+    const previousX = entity.x;
+    const previousY = entity.y;
+    entity.x = 190;
+    entity.y = 300;
+    grid.move(entity, previousX, previousY);
+
+    expect(grid.itemCount).toBe(1);
+    expect(grid.query(20, 20, 20)).not.toContain(entity);
+    expect(grid.query(190, 300, 20)).toEqual([entity]);
+
+    expect(grid.remove(entity)).toBe(true);
+    expect(grid.itemCount).toBe(0);
+    expect(grid.remove(entity)).toBe(false);
+  });
+
   it('reutiliza el buffer de salida sin duplicar resultados previos', () => {
     const grid = new SpatialGrid<TestEntity>(64, 390, 693);
     const a: TestEntity = { id: 'a', x: 10, y: 10 };

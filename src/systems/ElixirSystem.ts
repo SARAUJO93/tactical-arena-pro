@@ -1,5 +1,7 @@
 import { bus, DeployOrder, OrderPriority, TeamId, UnitOrderKind } from '../core/EventBus';
 
+export function getGroundUnitSlots(kind: UnitOrderKind): number { return kind === 'INFANTRY' ? 3 : 1; }
+
 export const ELIXIR_CONFIG = {
   MAX_ELIXIR: 10,
   START_ELIXIR: 5,
@@ -188,6 +190,7 @@ export class ElixirSystem {
     const enemyUnits = ctx.unitCountByTeam(enemy);
     const myJets = ctx.jetCountByTeam?.(team) ?? 0;
     const unitsAvailable = myUnits < ELIXIR_CONFIG.MAX_UNITS_PER_TEAM;
+    const infantryAvailable = myUnits + getGroundUnitSlots('INFANTRY') <= ELIXIR_CONFIG.MAX_UNITS_PER_TEAM;
     const jetsAvailable = myJets < ELIXIR_CONFIG.MAX_JETS_PER_TEAM;
 
     if (!unitsAvailable && !jetsAvailable) return null;
@@ -208,9 +211,10 @@ export class ElixirSystem {
     }
 
     const roll = this.rng();
-    if (roll < 0.62) return 'INFANTRY';
+    if (roll < 0.62 && infantryAvailable) return 'INFANTRY';
     if (roll < 0.84 && elixir >= ELIXIR_CONFIG.BASE_COSTS.TANK) return 'TANK';
-    return jetsAvailable ? 'JET' : 'INFANTRY';
+    if (jetsAvailable) return 'JET';
+    return unitsAvailable && elixir >= ELIXIR_CONFIG.BASE_COSTS.TANK ? 'TANK' : null;
   }
 
   update(dtSec: number, ctx: ElixirContextSnapshot): void {
@@ -260,19 +264,20 @@ export class ElixirSystem {
         }
       }
 
-      const next = pool.queue[0];
+      const unitCount = ctx.unitCountByTeam(team);
+      const jetCount = ctx.jetCountByTeam?.(team) ?? 0;
+      // Una orden de infantería ocupa tres plazas. Si no caben las tres,
+      // queda en cola y se permite avanzar otra orden compatible (por ejemplo, un jet).
+      const deployIndex = pool.queue.findIndex((order) => {
+        if (order.kind === 'JET') return jetCount < ELIXIR_CONFIG.MAX_JETS_PER_TEAM;
+        return unitCount + getGroundUnitSlots(order.kind) <= ELIXIR_CONFIG.MAX_UNITS_PER_TEAM;
+      });
+      const next = deployIndex >= 0 ? pool.queue[deployIndex] : undefined;
       if (next && pool.deployCooldown <= 0 && pool.elixir >= next.cost) {
-        const hasPopSpace =
-          next.kind === 'JET'
-            ? (ctx.jetCountByTeam?.(team) ?? 0) < ELIXIR_CONFIG.MAX_JETS_PER_TEAM
-            : ctx.unitCountByTeam(team) < ELIXIR_CONFIG.MAX_UNITS_PER_TEAM;
-
-        if (hasPopSpace) {
-          pool.elixir -= next.cost;
-          pool.deployCooldown = ELIXIR_CONFIG.DEPLOY_GCD_SEC;
-          pool.queue.shift();
-          bus.emit('elixir:deploy', next);
-        }
+        pool.elixir -= next.cost;
+        pool.deployCooldown = ELIXIR_CONFIG.DEPLOY_GCD_SEC;
+        pool.queue.splice(deployIndex, 1);
+        bus.emit('elixir:deploy', next);
       }
 
       this.emitHud(team, regenRate);

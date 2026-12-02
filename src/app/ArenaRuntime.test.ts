@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArenaRuntime, consumeAccumulator } from './ArenaRuntime';
+import { ArenaRuntime, consumeAccumulator, consumeFixedStepAccumulator, FIXED_SIMULATION_STEP_SEC } from './ArenaRuntime';
 import { bus, GameEvents } from '../core/EventBus';
 import { beginRound, makeBaseState, state, WORLD_ROSTER } from '../core/GameState';
 import { ElixirSystem } from '../systems/ElixirSystem';
@@ -70,6 +70,28 @@ describe('consumeAccumulator', () => {
 });
 
 describe('ArenaRuntime', () => {
+  it('produce 60 pasos de simulación por segundo a distintas frecuencias de pantalla', () => {
+    for (const fps of [60, 120, 144, 165, 240]) {
+      let accumulator = 0;
+      let steps = 0;
+      for (let frame = 0; frame < fps; frame++) {
+        const result = consumeFixedStepAccumulator(accumulator, 1 / fps);
+        accumulator = result.accumulator;
+        steps += result.steps;
+      }
+      expect(steps).toBe(60);
+      expect(accumulator).toBeLessThan(FIXED_SIMULATION_STEP_SEC);
+    }
+  });
+
+  it('limita la recuperación de un frame largo para evitar una espiral de actualización', () => {
+    const result = consumeFixedStepAccumulator(0, 0.5);
+    expect(result.steps).toBe(6);
+    expect(result.droppedSeconds).toBeGreaterThan(0);
+    expect(result.accumulator).toBeLessThan(FIXED_SIMULATION_STEP_SEC);
+  });
+
+
   let unsubs: Array<() => void> = [];
 
   beforeEach(() => {

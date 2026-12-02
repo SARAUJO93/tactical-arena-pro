@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { bus, DeployOrder } from '../core/EventBus';
-import { ELIXIR_CONFIG, ElixirContextSnapshot, ElixirSystem } from './ElixirSystem';
+import { ELIXIR_CONFIG, ElixirContextSnapshot, ElixirSystem, getGroundUnitSlots } from './ElixirSystem';
 
 function makeCtx(overrides: Partial<ElixirContextSnapshot> = {}): ElixirContextSnapshot {
   return {
@@ -17,6 +17,8 @@ function makeCtx(overrides: Partial<ElixirContextSnapshot> = {}): ElixirContextS
 }
 
 describe('ElixirSystem', () => {
+  it('calcula los espacios por orden', () => { expect(getGroundUnitSlots('INFANTRY')).toBe(3); expect(getGroundUnitSlots('TANK')).toBe(1); });
+
   let tick = 1000;
   let sys: ElixirSystem;
   let deployed: DeployOrder[];
@@ -52,6 +54,32 @@ describe('ElixirSystem', () => {
     sys.update(0.1, makeCtx({ jetCountByTeam: () => ELIXIR_CONFIG.MAX_JETS_PER_TEAM - 1 }));
     expect(deployed).toHaveLength(1);
     expect(deployed[0].isPaidGift).toBe(true);
+    unsub();
+  });
+
+  it('reserva tres espacios para infantería y no supera el límite de 32 unidades', () => {
+    let unitCount = 30;
+    const countDeploy = (order: DeployOrder) => {
+      unitCount += order.kind === 'INFANTRY' ? 3 : order.kind === 'TANK' ? 1 : 0;
+    };
+    const countUnsub = bus.on('elixir:deploy', countDeploy);
+
+    sys.addElixir('A', 5);
+    sys.enqueueOrder({ team: 'A', kind: 'INFANTRY', priority: 1, user: '@infantry', avatarUrl: '' });
+    sys.enqueueOrder({ team: 'A', kind: 'TANK', priority: 1, user: '@tank', avatarUrl: '' });
+
+    sys.update(0.1, makeCtx({ unitCountByTeam: () => unitCount }));
+    expect(deployed.map((order) => order.kind)).toEqual(['TANK']);
+    expect(unitCount).toBe(31);
+    expect(sys.getSnapshot('A').queueLength).toBe(1);
+
+    // Al liberar tres espacios, el escuadrón completo puede desplegarse.
+    unitCount = 29;
+    sys.update(ELIXIR_CONFIG.DEPLOY_GCD_SEC, makeCtx({ unitCountByTeam: () => unitCount }));
+    expect(deployed.map((order) => order.kind)).toEqual(['TANK', 'INFANTRY']);
+    expect(unitCount).toBe(32);
+    expect(unitCount).toBeLessThanOrEqual(ELIXIR_CONFIG.MAX_UNITS_PER_TEAM);
+    countUnsub();
     unsub();
   });
 
@@ -123,6 +151,18 @@ describe('ElixirSystem', () => {
     }));
 
     expect(deployed.find((o) => o.team === 'A')?.kind).toBe('JET');
+    unsub();
+  });
+
+  it('el Director IA evita crear infantería cuando no caben sus tres unidades', () => {
+    sys.addElixir('A', 0.6);
+    sys.update(0.1, makeCtx({
+      aiDirectorEnabled: true,
+      idleSeconds: 15,
+      unitCountByTeam: () => 30,
+      jetCountByTeam: () => 0,
+    }));
+    expect(deployed.find((order) => order.team === 'A')?.kind).toBe('TANK');
     unsub();
   });
 
