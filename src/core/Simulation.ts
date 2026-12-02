@@ -166,7 +166,6 @@ interface ConfettiPiece {
 
 const CAPS = { particles: 220, smoke: 80, shockwaves: 24, scars: 80, badges: 40 };
 const MAX_UNIT_COLLISION_RADIUS = 14;
-const TANK_WHEEL_RADIUS = 2.2;
 const TANK_CLEAT_PITCH = 3.2;
 
 export function interpolateVictoryCamera(
@@ -1326,64 +1325,70 @@ export class Simulation {
       } else {
         ctx.save(); ctx.rotate(u.angle);
 
-        const wheelAngle = u.travel / TANK_WHEEL_RADIUS;
         const cleatOffset = ((u.travel % TANK_CLEAT_PITCH) + TANK_CLEAT_PITCH) % TANK_CLEAT_PITCH;
 
         for (let track = -1; track <= 1; track += 2) {
           const trackY = track * 8.7;
+          const bandTop = trackY - 3;
+          const wr = 2.6;
 
           // Banda de la oruga
           ctx.fillStyle = '#080D17';
-          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          drawRoundRect(ctx, -11, bandTop, 22, 6, 3);
           ctx.fill();
 
-          // Tacos que avanzan con el movimiento (tintados por equipo)
+          // Tacos claros que avanzan con la oruga
           ctx.save();
-          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          drawRoundRect(ctx, -11, bandTop, 22, 6, 3);
           ctx.clip();
-          ctx.fillStyle = hexToRgba(col, 0.55);
+          ctx.fillStyle = '#CBD5E1';
           for (let x = -11 - TANK_CLEAT_PITCH + cleatOffset; x < 11; x += TANK_CLEAT_PITCH) {
-            ctx.fillRect(x, trackY - 2.4, 1.1, 4.8);
+            ctx.fillRect(x, bandTop, 1.4, 6);
           }
           ctx.restore();
 
           // Borde de la banda
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
           ctx.lineWidth = 0.65;
-          drawRoundRect(ctx, -11, trackY - 2.4, 22, 4.8, 2.2);
+          drawRoundRect(ctx, -11, bandTop, 22, 6, 3);
           ctx.stroke();
 
-          // Ruedas con radios giratorios
+          // Ruedas: su superficie se desplaza en el eje de avance, a la misma
+          // velocidad que la oruga, para que parezca que ruedan sobre el suelo
           for (let wheel = 0; wheel < 4; wheel++) {
             const wx = -7.5 + wheel * 5;
 
-            ctx.fillStyle = '#1E293B'; // neumático
+            ctx.save();
             ctx.beginPath();
-            ctx.arc(wx, trackY, 1.9, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.arc(wx, trackY, wr, 0, Math.PI * 2);
+            ctx.clip();
 
-            ctx.fillStyle = wheel % 2 === 0 ? '#94A3B8' : '#64748B'; // llanta
-            ctx.beginPath();
-            ctx.arc(wx, trackY, 1.5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillStyle = wheel % 2 === 0 ? '#94A3B8' : '#64748B';
+            ctx.fillRect(wx - wr, trackY - wr, wr * 2, wr * 2);
 
-            ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)'; // radios
+            // Franjas de banda de rodadura perpendiculares al avance
+            ctx.fillStyle = '#0F172A';
+            for (let x = wx - wr - TANK_CLEAT_PITCH + cleatOffset; x < wx + wr; x += TANK_CLEAT_PITCH) {
+              ctx.fillRect(x, trackY - wr, 0.9, wr * 2);
+            }
+            ctx.restore();
+
+            // Borde del neumático
+            ctx.strokeStyle = '#1E293B';
             ctx.lineWidth = 0.5;
             ctx.beginPath();
-            for (let s = 0; s < 3; s++) {
-              const a = wheelAngle + s * ((Math.PI * 2) / 3);
-              ctx.moveTo(wx, trackY);
-              ctx.lineTo(wx + Math.cos(a) * 1.45, trackY + Math.sin(a) * 1.45);
-            }
+            ctx.arc(wx, trackY, wr, 0, Math.PI * 2);
             ctx.stroke();
 
-            ctx.fillStyle = '#E2E8F0'; // buje
+            // Buje
+            ctx.fillStyle = '#E2E8F0';
             ctx.beginPath();
-            ctx.arc(wx, trackY, 0.45, 0, Math.PI * 2);
+            ctx.arc(wx, trackY, 0.5, 0, Math.PI * 2);
             ctx.fill();
           }
         }
 
+        // Chasis
         ctx.fillStyle = '#22334A';
         ctx.beginPath();
         ctx.moveTo(-9, -5); ctx.lineTo(-6, -6.3); ctx.lineTo(5, -6.3);
@@ -1399,6 +1404,8 @@ export class Simulation {
         ctx.beginPath(); ctx.moveTo(-6, -4.4); ctx.lineTo(4, -4.7); ctx.lineTo(7, -2.7); ctx.lineTo(-6, -2.7); ctx.closePath(); ctx.fill();
         ctx.fillStyle = col; ctx.fillRect(-1.3, -5.2, 2.6, 10.4);
         ctx.restore();
+
+        // Torreta
         ctx.save(); ctx.rotate(u.turretAngle);
         ctx.fillStyle = '#CBD5E1';
         drawRoundRect(ctx, 3 - u.recoil, -1.8, 15, 3.6, 1.2); ctx.fill();
@@ -1440,6 +1447,7 @@ export class Simulation {
           ctx.restore();
         }
 
+        // Barra de vida
         ctx.fillStyle = 'rgba(2,6,23,0.82)';
         drawRoundRect(ctx, -12, -18, 24, 3.5, 1.75); ctx.fill();
         const hpRatio = Math.max(0, Math.min(1, u.hp / u.maxHp));
