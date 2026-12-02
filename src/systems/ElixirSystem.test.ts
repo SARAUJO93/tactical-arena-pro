@@ -51,7 +51,7 @@ describe('ElixirSystem', () => {
     sys.update(0.1, makeCtx({ jetCountByTeam: () => ELIXIR_CONFIG.MAX_JETS_PER_TEAM - 1 }));
     expect(deployed).toHaveLength(1);
     expect(deployed[0].isPaidGift).toBe(true);
-    unsub();
+
   });
 
   it('reserva tres espacios para infantería y no supera el límite de 32 unidades', () => {
@@ -83,14 +83,14 @@ describe('ElixirSystem', () => {
     expect(deployed.map((order) => order.kind)).toEqual(['TANK', 'INFANTRY']);
     expect(unitCount).toBe(32);
     expect(unitCount).toBeLessThanOrEqual(ELIXIR_CONFIG.MAX_UNITS_PER_TEAM);
-    unsub();
+
   });
 
   it('descuenta el temporizador EMP en tiempo real independiente de timeScale', () => {
     sys.applyEmpSlow('A', 6);
     sys.update(2, makeCtx({ timeScale: 0.25 }));
     expect(sys.getSnapshot('A').empSlowTimer).toBeCloseTo(4, 5);
-    unsub();
+
   });
 
   it('respeta GCD en despliegues y en el auto-encolado del Director IA', () => {
@@ -107,7 +107,7 @@ describe('ElixirSystem', () => {
     // Al expirar el GCD, la IA auto-encola y despliega
     sys.update(ELIXIR_CONFIG.DEPLOY_GCD_SEC, makeCtx({ aiDirectorEnabled: true }));
     expect(deployed).toHaveLength(2);
-    unsub();
+
   });
 
   it('fusiona 6 infanterías VIP en un Tanque Veterano ★2 y reinicia seqId en resetRound', () => {
@@ -122,7 +122,7 @@ describe('ElixirSystem', () => {
     sys.enqueueOrder({ team: 'A', kind: 'INFANTRY', priority: 1, user: '@fresh', avatarUrl: '' });
     sys.update(0.1, makeCtx());
     expect(deployed.at(-1)?.id).toBe('ord_1');
-    unsub();
+
   });
 
   it('ignora NaN e Infinity en addElixir y applyEmpSlow', () => {
@@ -131,7 +131,7 @@ describe('ElixirSystem', () => {
     sys.applyEmpSlow('A', Number.NaN);
     expect(sys.getSnapshot('A').elixir).toBe(ELIXIR_CONFIG.START_ELIXIR);
     expect(sys.getSnapshot('A').empSlowTimer).toBe(0);
-    unsub();
+
   });
 
   it('AI Director mantiene ritmo simétrico en chat silencioso y prioriza Jets en Muerte Súbita', () => {
@@ -154,7 +154,7 @@ describe('ElixirSystem', () => {
     }));
 
     expect(deployed.find((o) => o.team === 'A')?.kind).toBe('JET');
-    unsub();
+
   });
 
   it('el Director IA evita crear infantería cuando no caben sus tres unidades', () => {
@@ -166,7 +166,7 @@ describe('ElixirSystem', () => {
       jetCountByTeam: () => 0,
     }));
     expect(deployed.find((order) => order.team === 'A')?.kind).toBe('TANK');
-    unsub();
+
   });
 
   it('AI Director despliega Tanque para frenar oleadas enemigas', () => {
@@ -178,7 +178,7 @@ describe('ElixirSystem', () => {
     }));
 
     expect(deployed.find((o) => o.team === 'A')?.kind).toBe('TANK');
-    unsub();
+
   });
 
   it('AI Director no encola unidades si tanto tierra como aire están en su límite', () => {
@@ -191,6 +191,6 @@ describe('ElixirSystem', () => {
 
     expect(deployed).toHaveLength(0);
     expect(sys.getSnapshot('A').queueLength).toBe(0);
-    unsub();
+
   });
 });
